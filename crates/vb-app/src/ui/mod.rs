@@ -85,11 +85,15 @@ impl Ui {
     }
 
     /// Lays out the UI and queues the page to be composited below the bar.
+    ///
+    /// `place_page` receives the page area once the bar is laid out; it must
+    /// resize the page and only then return a compositor. Taking the compositor
+    /// earlier would capture a framebuffer that the resize deletes.
     pub(crate) fn run(
         &mut self,
         window: &Window,
         page: Option<&PageState>,
-        mut compositor: Option<PageCompositor>,
+        mut place_page: impl FnMut(PageArea) -> Option<PageCompositor>,
     ) -> UiFrame {
         let Self {
             egui,
@@ -124,8 +128,7 @@ impl Ui {
                 },
             };
 
-            // `run` takes an `FnMut`, so the one-shot compositor is moved out with `take`.
-            if let Some(compositor) = compositor.take() {
+            if let Some(compositor) = place_page(page_area) {
                 let callback = CallbackFn::new(move |info, painter| {
                     let viewport = info.viewport_in_pixels();
                     let target = PageRect {

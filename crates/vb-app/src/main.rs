@@ -208,11 +208,12 @@ impl Running {
     fn draw_frame(&mut self) -> anyhow::Result<()> {
         self.engine.paint_page()?;
         let page = self.engine.page_state();
-        let frame = self
-            .ui
-            .run(&self.window, page.as_ref(), self.engine.page_compositor());
+        let engine = &self.engine;
+        let frame = self.ui.run(&self.window, page.as_ref(), |area| {
+            engine.resize_page(area.size);
+            engine.page_compositor()
+        });
 
-        self.engine.resize_page(frame.page_area.size);
         self.input.set_page_top(frame.page_area.top);
         self.update_title(page.as_ref());
         for action in frame.actions {

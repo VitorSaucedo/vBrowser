@@ -137,6 +137,10 @@ impl Engine {
     }
 
     /// A copier that draws the page into the window; see [`PageCompositor`].
+    ///
+    /// Call it after [`Engine::resize_page`] in the same frame: a resize replaces
+    /// the page framebuffer, and a compositor taken before it would copy from a
+    /// deleted one.
     pub fn page_compositor(&self) -> Option<PageCompositor> {
         self.surfaces.compositor()
     }
