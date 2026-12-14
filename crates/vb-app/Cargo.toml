@@ -14,3 +14,7 @@ name = "vbrowser"
 path = "src/main.rs"
 
 [dependencies]
+anyhow = { workspace = true }
+tracing = { workspace = true }
+vb-engine = { workspace = true }
+winit = { workspace = true }

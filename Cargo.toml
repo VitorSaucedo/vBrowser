@@ -5,11 +5,27 @@ members = ["crates/*"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.100"
+rust-version = "1.99"
 publish = false
 
 # Every dependency version lives here (RUST-11). Crates opt in with `{ workspace = true }`.
 [workspace.dependencies]
+# Internal crates
+vb-engine = { path = "crates/vb-engine" }
+
+# Web engine: exact pin, only `vb-engine` may use it (ARQ-01, GIT-07).
+servo = "=0.9.0"
+
+# Versions below follow servo 0.9.0's own Cargo.lock.
+anyhow = "1.0.104"
+dpi = "0.1.2"
+euclid = "0.22.14"
+raw-window-handle = "0.6.2"
+rustls = { version = "0.23.46", default-features = false, features = ["aws-lc-rs", "std"] }
+thiserror = "2.0.21"
+tracing = "0.1.44"
+url = "2.5.9"
+winit = "0.30.13"
 
 # Extra lints are configured only here (RUST-02).
 [workspace.lints.rust]
