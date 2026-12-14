@@ -6,3 +6,6 @@ forward = Avançar
 reload = Recarregar
 address_hint = Pesquisar ou digitar endereço
 loading = Carregando…
+new_tab = Nova aba
+close_tab = Fechar aba
+untitled = Sem título

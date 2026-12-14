@@ -21,6 +21,11 @@ pub(crate) struct InputTranslator {
 }
 
 impl InputTranslator {
+    /// Modifier keys currently held.
+    pub(crate) fn modifiers(&self) -> ModifiersState {
+        self.modifiers
+    }
+
     /// Tells the translator where the page starts, below the toolbar.
     pub(crate) fn set_page_top(&mut self, page_top: f32) {
         self.page_top = page_top;

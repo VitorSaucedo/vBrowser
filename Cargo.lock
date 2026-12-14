@@ -8469,6 +8469,7 @@ dependencies = [
  "egui_glow",
  "tracing",
  "vb-engine",
+ "vb-tabs",
  "vb-theme",
  "winit",
 ]

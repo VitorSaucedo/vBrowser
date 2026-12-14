@@ -1,6 +1,25 @@
-//! A snapshot of what the active page shows, for the UI.
+//! Page identity, page events and a snapshot of what a page shows, for the UI.
 
-use servo::{LoadStatus, WebView};
+use servo::{LoadStatus, WebView, WebViewId};
+
+/// Identifies one open page (one tab's web view). Cheap to copy and compare.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PageId(pub(crate) WebViewId);
+
+/// Something a page did on its own that the app must reflect in its tabs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EngineEvent {
+    /// A page opened another one (`target=_blank`, `window.open`). The new page
+    /// already exists, hidden; the app decides where its tab goes.
+    PageOpened {
+        /// The new page.
+        page: PageId,
+        /// The page that opened it.
+        opener: PageId,
+    },
+    /// A page closed itself (`window.close()`). Call [`crate::Engine::close_page`].
+    PageClosed(PageId),
+}
 
 /// Whether the page is still loading.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
