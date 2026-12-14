@@ -105,6 +105,10 @@ pub struct Metrics {
     pub field_padding: i8,
     /// Diameter of the brand symbol (the "V" in an orange circle).
     pub brand_size: f32,
+    /// Side of the box toolbar icons are drawn in.
+    pub icon_size: f32,
+    /// Stroke width of toolbar icons.
+    pub icon_stroke: f32,
 }
 
 /// The compact metrics of visual C.
@@ -116,6 +120,8 @@ pub const METRICS: Metrics = Metrics {
     spacing: 6.0,
     field_padding: 12,
     brand_size: 22.0,
+    icon_size: 16.0,
+    icon_stroke: 1.75,
 };
 
 /// Font sizes in logical pixels.
@@ -125,22 +131,22 @@ pub struct Typography {
     pub body_size: f32,
     /// Secondary text such as tooltips.
     pub small_size: f32,
-    /// Toolbar icon glyphs.
-    pub icon_size: f32,
+    /// Titles inside native panels and dialogs.
+    pub heading_size: f32,
 }
 
 /// Type scale of visual C. Interface text uses Inter (`resources/fonts/`).
 pub const TYPOGRAPHY: Typography = Typography {
     body_size: 14.0,
     small_size: 12.0,
-    icon_size: 18.0,
+    heading_size: 18.0,
 };
 
 // Every control must fit inside the bar; checked when the crate compiles.
 const _: () = {
     assert!(METRICS.control_height < METRICS.toolbar_height);
     assert!(METRICS.brand_size <= METRICS.control_height);
-    assert!(TYPOGRAPHY.icon_size <= METRICS.control_height);
+    assert!(METRICS.icon_size <= METRICS.control_height);
 };
 
 #[cfg(test)]

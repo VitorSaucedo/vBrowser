@@ -1,6 +1,7 @@
 //! Native UI: the single top bar drawn with egui, with the page composited below it.
 
 mod brand;
+mod icons;
 mod omnibox;
 mod style;
 mod toolbar;

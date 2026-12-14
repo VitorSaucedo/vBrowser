@@ -3,12 +3,13 @@
 use egui::text::{CCursor, CCursorRange, LayoutJob, TextFormat};
 use egui::text_edit::TextEditState;
 use egui::{
-    Align, Button, CornerRadius, FontId, Frame, Id, Key, Layout, Margin, Response, RichText,
-    Spinner, Stroke, TextBuffer, TextEdit,
+    Align, CornerRadius, FontId, Frame, Id, Key, Layout, Margin, Response, Sense, Spinner, Stroke,
+    TextBuffer, TextEdit,
 };
 use vb_engine::{LoadState, PageState, SearchEngine};
 use vb_theme::{LIGHT, METRICS, TYPOGRAPHY};
 
+use super::icons::{self, Icon};
 use super::style::{LINE_WIDTH, color};
 use super::{Action, brand, omnibox};
 use crate::i18n::{Strings, Text};
@@ -44,13 +45,20 @@ impl Toolbar {
         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
             brand::show(ui);
             ui.add_space(METRICS.spacing);
-            if icon_button(ui, "⏴", can_go_back, strings.get(Text::Back)).clicked() {
+            if icon_button(ui, Icon::Back, can_go_back, strings.get(Text::Back)).clicked() {
                 self.navigate(actions, Action::Back);
             }
-            if icon_button(ui, "⏵", can_go_forward, strings.get(Text::Forward)).clicked() {
+            if icon_button(
+                ui,
+                Icon::Forward,
+                can_go_forward,
+                strings.get(Text::Forward),
+            )
+            .clicked()
+            {
                 self.navigate(actions, Action::Forward);
             }
-            if icon_button(ui, "↻", page.is_some(), strings.get(Text::Reload)).clicked() {
+            if icon_button(ui, Icon::Reload, page.is_some(), strings.get(Text::Reload)).clicked() {
                 self.navigate(actions, Action::Reload);
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -117,15 +125,38 @@ impl Toolbar {
     }
 }
 
-/// A round, frameless button that shows a chip background on hover.
-fn icon_button(ui: &mut egui::Ui, icon: &str, enabled: bool, label: &str) -> Response {
+/// A round icon button: chip background on hover, accent ring when focused by
+/// keyboard, faded icon when disabled. The tooltip shows in every state.
+fn icon_button(ui: &mut egui::Ui, icon: Icon, enabled: bool, label: &str) -> Response {
     let side = METRICS.control_height;
-    let button = Button::new(RichText::new(icon).size(TYPOGRAPHY.icon_size))
-        .frame(true)
-        .frame_when_inactive(false)
-        .corner_radius(CornerRadius::same(METRICS.pill_radius))
-        .min_size(egui::vec2(side, side));
-    ui.add_enabled(enabled, button).on_hover_text(label)
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(side, side), sense);
+    let painter = ui.painter();
+    let center = rect.center();
+    let radius = side / 2.0;
+
+    if enabled && response.is_pointer_button_down_on() {
+        painter.circle_filled(center, radius, color(LIGHT.border));
+    } else if enabled && response.hovered() {
+        painter.circle_filled(center, radius, color(LIGHT.chip));
+    }
+    if response.has_focus() {
+        let ring = Stroke::new(LINE_WIDTH, color(LIGHT.accent));
+        painter.circle_stroke(center, radius - LINE_WIDTH, ring);
+    }
+
+    let ink = if enabled {
+        color(LIGHT.text)
+    } else {
+        icons::disabled(color(LIGHT.text_muted))
+    };
+    let stroke = Stroke::new(METRICS.icon_stroke, ink);
+    icons::paint(painter, icon, center, METRICS.icon_size, stroke);
+    response.on_hover_text(label)
 }
 
 /// Selects the whole field so typing replaces the current address.

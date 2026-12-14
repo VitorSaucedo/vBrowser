@@ -38,14 +38,14 @@ pub(crate) fn apply(ctx: &egui::Context) {
             ),
             (
                 TextStyle::Heading,
-                FontId::proportional(TYPOGRAPHY.icon_size),
+                FontId::proportional(TYPOGRAPHY.heading_size),
             ),
         ]
         .into();
     });
 }
 
-/// Inter first; egui's bundled fonts stay as fallback for icon glyphs (⏴ ⏵ ↻).
+/// Inter first; egui's bundled fonts stay as fallback for glyphs Inter lacks.
 fn fonts() -> FontDefinitions {
     let mut fonts = FontDefinitions::default();
     fonts
