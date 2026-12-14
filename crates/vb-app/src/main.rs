@@ -1,5 +1,7 @@
 //! Vbrowser desktop binary: window, event loop and native UI.
 
+mod input;
+
 use std::rc::Rc;
 
 use anyhow::Context as _;
@@ -9,6 +11,8 @@ use winit::dpi::PhysicalSize;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy};
 use winit::window::{Window, WindowId};
+
+use crate::input::InputTranslator;
 
 /// Page opened at startup until there is a new tab page.
 const START_PAGE: &str = "https://servo.org";
@@ -45,6 +49,7 @@ enum AppState {
 struct Running {
     engine: Engine,
     window: Rc<Window>,
+    input: InputTranslator,
 }
 
 impl App {
@@ -88,7 +93,11 @@ impl App {
 
         let address = WebAddress::parse(START_PAGE).context("invalid start page")?;
         engine.open(address, ScaleFactor::new(window.scale_factor())?);
-        Ok(Running { engine, window })
+        Ok(Running {
+            engine,
+            window,
+            input: InputTranslator::default(),
+        })
     }
 }
 
@@ -113,7 +122,7 @@ impl ApplicationHandler<EngineWake> for App {
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
-        let AppState::Running(running) = &self.state else {
+        let AppState::Running(running) = &mut self.state else {
             return;
         };
         if id != running.window.id() {
@@ -121,9 +130,15 @@ impl ApplicationHandler<EngineWake> for App {
         }
         running.engine.spin();
 
+        if let Some(input) = running.input.translate(&event) {
+            running.engine.handle_input(input);
+            return;
+        }
+
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::RedrawRequested => running.engine.paint(),
+            WindowEvent::Focused(focused) => running.engine.set_focused(focused),
             WindowEvent::Resized(size) => running.engine.resize(surface_size(size)),
             WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
                 match ScaleFactor::new(scale_factor) {
