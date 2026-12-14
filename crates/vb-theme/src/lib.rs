@@ -95,10 +95,16 @@ pub struct Metrics {
     pub toolbar_height: f32,
     /// Height of buttons and the address field inside the bar.
     pub control_height: f32,
-    /// Corner radius of controls.
+    /// Corner radius of panels and menus.
     pub corner_radius: u8,
+    /// Corner radius that turns a control into a pill or circle (half its height).
+    pub pill_radius: u8,
     /// Gap between controls.
     pub spacing: f32,
+    /// Horizontal padding inside the address field.
+    pub field_padding: i8,
+    /// Diameter of the brand symbol (the "V" in an orange circle).
+    pub brand_size: f32,
 }
 
 /// The compact metrics of visual C.
@@ -106,7 +112,35 @@ pub const METRICS: Metrics = Metrics {
     toolbar_height: 40.0,
     control_height: 28.0,
     corner_radius: 8,
+    pill_radius: 14,
     spacing: 6.0,
+    field_padding: 12,
+    brand_size: 22.0,
+};
+
+/// Font sizes in logical pixels.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Typography {
+    /// Regular interface text, including the address.
+    pub body_size: f32,
+    /// Secondary text such as tooltips.
+    pub small_size: f32,
+    /// Toolbar icon glyphs.
+    pub icon_size: f32,
+}
+
+/// Type scale of visual C. Interface text uses Inter (`resources/fonts/`).
+pub const TYPOGRAPHY: Typography = Typography {
+    body_size: 14.0,
+    small_size: 12.0,
+    icon_size: 18.0,
+};
+
+// Every control must fit inside the bar; checked when the crate compiles.
+const _: () = {
+    assert!(METRICS.control_height < METRICS.toolbar_height);
+    assert!(METRICS.brand_size <= METRICS.control_height);
+    assert!(TYPOGRAPHY.icon_size <= METRICS.control_height);
 };
 
 #[cfg(test)]
@@ -157,5 +191,12 @@ mod tests {
         for background in [LIGHT.background, LIGHT.surface, LIGHT.chip] {
             assert!(LIGHT.accent.contrast_ratio(background) >= UI_CONTRAST);
         }
+        // The white "V" of the brand symbol on its orange circle.
+        assert!(Rgb::WHITE.contrast_ratio(LIGHT.accent) >= UI_CONTRAST);
+    }
+
+    #[test]
+    fn pill_radius_is_half_the_control_height() {
+        assert_eq!(f32::from(METRICS.pill_radius) * 2.0, METRICS.control_height);
     }
 }
