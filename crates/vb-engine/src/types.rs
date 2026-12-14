@@ -1,0 +1,156 @@
+//! Engine-independent value types shared with the rest of the workspace.
+
+use std::fmt;
+
+use url::Url;
+
+use crate::EngineError;
+
+/// Size of a drawing surface in physical pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SurfaceSize {
+    /// Width in physical pixels.
+    pub width: u32,
+    /// Height in physical pixels.
+    pub height: u32,
+}
+
+impl From<SurfaceSize> for dpi::PhysicalSize<u32> {
+    fn from(size: SurfaceSize) -> Self {
+        Self::new(size.width, size.height)
+    }
+}
+
+/// Ratio between physical and logical pixels (1.0 on regular screens, 2.0 on HiDPI).
+///
+/// ```
+/// use vb_engine::ScaleFactor;
+/// assert!(ScaleFactor::new(1.5).is_ok());
+/// assert!(ScaleFactor::new(0.0).is_err());
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ScaleFactor(f32);
+
+impl ScaleFactor {
+    /// Validates a scale factor reported by the windowing system.
+    pub fn new(value: f64) -> Result<Self, EngineError> {
+        // `as f32` loses precision only, never validity, for finite positive values.
+        let narrowed = value as f32;
+        if value.is_finite() && value > 0.0 && narrowed.is_finite() && narrowed > 0.0 {
+            Ok(Self(narrowed))
+        } else {
+            Err(EngineError::InvalidScaleFactor(value))
+        }
+    }
+
+    /// The factor as Servo expects it.
+    pub(crate) fn get(self) -> f32 {
+        self.0
+    }
+}
+
+/// An `http` or `https` address that the engine can open.
+///
+/// ```
+/// use vb_engine::WebAddress;
+/// assert!(WebAddress::parse("https://servo.org").is_ok());
+/// assert!(WebAddress::parse("file:///etc/passwd").is_err());
+/// ```
+#[derive(Clone, PartialEq, Eq)]
+pub struct WebAddress(Url);
+
+impl WebAddress {
+    /// Parses untrusted text into a web address, accepting only `http` and `https` (SEG-03).
+    pub fn parse(text: &str) -> Result<Self, EngineError> {
+        let url = Url::parse(text).map_err(EngineError::InvalidUrl)?;
+        match url.scheme() {
+            "http" | "https" => Ok(Self(url)),
+            other => Err(EngineError::UnsupportedScheme(other.to_owned())),
+        }
+    }
+
+    pub(crate) fn into_url(self) -> Url {
+        self.0
+    }
+}
+
+// Only the host is shown so full URLs never end up in logs by accident (RUST-06).
+impl fmt::Debug for WebAddress {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("WebAddress")
+            .field(&self.0.host_str().unwrap_or(""))
+            .finish()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scale_factor_accepts_common_values() {
+        for value in [0.5, 1.0, 1.25, 2.0, 3.0] {
+            assert_eq!(ScaleFactor::new(value).unwrap().get(), value as f32);
+        }
+    }
+
+    #[test]
+    fn scale_factor_rejects_invalid_values() {
+        for value in [
+            0.0,
+            -1.0,
+            f64::NAN,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            1e-300,
+            1e300,
+        ] {
+            assert!(
+                ScaleFactor::new(value).is_err(),
+                "{value} should be rejected"
+            );
+        }
+    }
+
+    #[test]
+    fn web_address_accepts_http_and_https() {
+        assert!(WebAddress::parse("https://servo.org").is_ok());
+        assert!(WebAddress::parse("http://example.com/a?b=c").is_ok());
+    }
+
+    #[test]
+    fn web_address_rejects_other_schemes() {
+        for text in [
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "data:text/html,x",
+            "ftp://a.b",
+        ] {
+            assert!(
+                matches!(
+                    WebAddress::parse(text),
+                    Err(EngineError::UnsupportedScheme(_))
+                ),
+                "{text} should be rejected"
+            );
+        }
+    }
+
+    #[test]
+    fn web_address_rejects_garbage() {
+        for text in ["", "servo.org", "https://", "not a url"] {
+            assert!(
+                WebAddress::parse(text).is_err(),
+                "{text:?} should be rejected"
+            );
+        }
+    }
+
+    #[test]
+    fn web_address_debug_hides_path_and_query() {
+        let address = WebAddress::parse("https://servo.org/secret?token=123").unwrap();
+        let shown = format!("{address:?}");
+        assert!(shown.contains("servo.org"));
+        assert!(!shown.contains("secret") && !shown.contains("token"));
+    }
+}
