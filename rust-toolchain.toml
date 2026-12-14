@@ -1,0 +1,5 @@
+# Pinned toolchain. Must stay compatible with the `servo` version once it is added (RUST-01).
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

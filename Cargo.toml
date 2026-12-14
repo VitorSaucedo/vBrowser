@@ -1,0 +1,23 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+# Every dependency version lives here (RUST-11). Crates opt in with `{ workspace = true }`.
+[workspace.dependencies]
+
+# Extra lints are configured only here (RUST-02).
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+dbg_macro = "warn"
+print_stdout = "warn"
+todo = "warn"

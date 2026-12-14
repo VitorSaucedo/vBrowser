@@ -1,0 +1,12 @@
+[package]
+name = "vb-storage"
+description = "Vbrowser local persistence: history, bookmarks, settings and passwords."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
