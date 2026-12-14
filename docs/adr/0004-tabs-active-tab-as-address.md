@@ -14,8 +14,11 @@ tabs later.
 
 - **Look ("visual A"):** the active tab *is* the address field: a white pill
   with the URL, the load spinner and a close button. Other tabs are compact
-  chips with a truncated title. Chips shrink between 96 and 200 px before the
-  address field goes below 280 px; past that the tab row scrolls sideways.
+  chips with a truncated title. All tabs share the row equally, so the
+  active one never pushes the others to the far end. Below a 280 px share the
+  active tab keeps 280 px and the chips split the rest down to 96 px; past
+  that the tab row scrolls sideways. Shift+Tab stays with the page (backward
+  focus navigation), so tab cycling needs Ctrl.
 - **Model:** `vb-tabs::TabStrip<K>` keeps order, the active tab and who opened
   each tab, with no Servo types, so every rule is unit tested. Tabs opened by
   a page go right after their opener and its earlier children; closing the

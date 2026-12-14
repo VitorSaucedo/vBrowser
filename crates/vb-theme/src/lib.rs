@@ -115,8 +115,6 @@ pub struct Metrics {
     pub small_icon_size: f32,
     /// Narrowest an inactive tab may get before the tab row scrolls.
     pub tab_min_width: f32,
-    /// Widest an inactive tab may get.
-    pub tab_max_width: f32,
     /// Narrowest the active tab (the address field) may get.
     pub address_min_width: f32,
 }
@@ -135,7 +133,6 @@ pub const METRICS: Metrics = Metrics {
     small_button_size: 20.0,
     small_icon_size: 10.0,
     tab_min_width: 96.0,
-    tab_max_width: 200.0,
     address_min_width: 280.0,
 };
 
@@ -164,7 +161,6 @@ const _: () = {
     assert!(METRICS.icon_size <= METRICS.control_height);
     assert!(METRICS.small_button_size <= METRICS.control_height);
     assert!(METRICS.small_icon_size <= METRICS.small_button_size);
-    assert!(METRICS.tab_min_width <= METRICS.tab_max_width);
 };
 
 #[cfg(test)]

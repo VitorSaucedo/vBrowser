@@ -19,22 +19,27 @@ pub(super) struct Widths {
 
 /// Splits `available` width between the active tab and `inactive` chips.
 ///
-/// Chips take what is left after the address field's minimum, within their
-/// own limits; the address field takes the rest. When even minimum sizes do
-/// not fit, the total exceeds `available` and the tab row scrolls.
+/// Every tab gets an equal share, so the active tab never pushes the others
+/// to the far end. When a share is too narrow for the address field, the
+/// active tab keeps its minimum and the chips split the rest. When even
+/// minimum sizes do not fit, the total exceeds `available` and the row scrolls.
 pub(super) fn widths(available: f32, inactive: usize, spacing: f32) -> Widths {
-    if inactive == 0 {
-        return Widths {
-            active: available.max(METRICS.address_min_width),
-            chip: 0.0,
-        };
-    }
     // Tab counts are tiny, so the conversion is exact.
     let count = inactive as f32;
-    let gaps = spacing * count;
-    let for_chips = available - gaps - METRICS.address_min_width;
-    let chip = (for_chips / count).clamp(METRICS.tab_min_width, METRICS.tab_max_width);
-    let active = (available - gaps - chip * count).max(METRICS.address_min_width);
+    let without_gaps = available - spacing * count;
+    let share = without_gaps / (count + 1.0);
+    if share >= METRICS.address_min_width {
+        return Widths {
+            active: share,
+            chip: share,
+        };
+    }
+    let active = METRICS.address_min_width;
+    let chip = if inactive == 0 {
+        0.0
+    } else {
+        ((without_gaps - active) / count).max(METRICS.tab_min_width)
+    };
     Widths { active, chip }
 }
 
@@ -147,6 +152,11 @@ mod tests {
         }
     }
 
+    fn total(widths: Widths, inactive: usize) -> f32 {
+        let count = inactive as f32;
+        widths.active + count * (widths.chip + SPACING)
+    }
+
     #[test]
     fn single_tab_takes_all_the_room() {
         let widths = widths(1000.0, 0, SPACING);
@@ -154,27 +164,32 @@ mod tests {
     }
 
     #[test]
-    fn wide_row_caps_chips_and_fills_with_the_address() {
-        let widths = widths(1200.0, 2, SPACING);
-        assert_eq!(widths.chip, METRICS.tab_max_width);
-        let total = widths.active + 2.0 * widths.chip + 2.0 * SPACING;
-        assert!((total - 1200.0).abs() < 1e-3);
+    fn tabs_share_a_wide_row_equally() {
+        let widths = widths(1700.0, 1, SPACING);
+        assert_eq!(widths.active, widths.chip);
+        assert!((total(widths, 1) - 1700.0).abs() < 1e-3);
     }
 
     #[test]
-    fn chips_shrink_before_the_address_does() {
-        let widths = widths(700.0, 3, SPACING);
-        assert!(widths.chip < METRICS.tab_max_width);
+    fn narrow_share_keeps_the_address_usable() {
+        let widths = widths(1000.0, 5, SPACING);
+        assert_eq!(widths.active, METRICS.address_min_width);
+        assert!(widths.chip < widths.active);
         assert!(widths.chip >= METRICS.tab_min_width);
-        assert!(widths.active >= METRICS.address_min_width);
-        let total = widths.active + 3.0 * widths.chip + 3.0 * SPACING;
-        assert!((total - 700.0).abs() < 1e-3);
+        assert!((total(widths, 5) - 1000.0).abs() < 1e-3);
     }
 
     #[test]
     fn crowded_row_keeps_minimums_and_overflows() {
         let widths = widths(500.0, 10, SPACING);
         assert_eq!(widths.chip, METRICS.tab_min_width);
+        assert_eq!(widths.active, METRICS.address_min_width);
+        assert!(total(widths, 10) > 500.0);
+    }
+
+    #[test]
+    fn row_narrower_than_the_address_minimum() {
+        let widths = widths(100.0, 0, SPACING);
         assert_eq!(widths.active, METRICS.address_min_width);
     }
 
