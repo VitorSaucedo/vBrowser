@@ -1,52 +1,99 @@
-//! Applies the `vb-theme` tokens to egui.
+//! Applies the `vb-theme` tokens (colors, type, shapes) and the bundled fonts to egui.
 
-use egui::{Color32, CornerRadius, Stroke, Theme, Visuals};
-use vb_theme::{LIGHT, METRICS, Palette, Rgb};
+use std::sync::Arc;
+
+use egui::{
+    Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Stroke, TextStyle, Theme,
+    Visuals,
+};
+use vb_theme::{LIGHT, METRICS, Palette, Rgb, TYPOGRAPHY};
+
+/// Inter, the interface font, embedded so it never comes from the network (WEB-04).
+const INTER: &[u8] = include_bytes!("../../../../resources/fonts/inter/Inter-Regular.ttf");
 
 /// Width of borders and focus rings, in logical pixels.
-const LINE_WIDTH: f32 = 1.0;
+pub(super) const LINE_WIDTH: f32 = 1.0;
 
 /// Forces the light theme (the only palette so far) and styles every widget with it.
 pub(crate) fn apply(ctx: &egui::Context) {
+    ctx.set_fonts(fonts());
     ctx.set_theme(Theme::Light);
     ctx.set_visuals_of(Theme::Light, visuals(&LIGHT));
     ctx.style_mut_of(Theme::Light, |style| {
         style.spacing.item_spacing = egui::vec2(METRICS.spacing, METRICS.spacing);
         style.spacing.interact_size.y = METRICS.control_height;
+        style.text_styles = [
+            (TextStyle::Body, FontId::proportional(TYPOGRAPHY.body_size)),
+            (
+                TextStyle::Button,
+                FontId::proportional(TYPOGRAPHY.body_size),
+            ),
+            (
+                TextStyle::Small,
+                FontId::proportional(TYPOGRAPHY.small_size),
+            ),
+            (
+                TextStyle::Monospace,
+                FontId::monospace(TYPOGRAPHY.body_size),
+            ),
+            (
+                TextStyle::Heading,
+                FontId::proportional(TYPOGRAPHY.icon_size),
+            ),
+        ]
+        .into();
     });
 }
 
+/// Inter first; egui's bundled fonts stay as fallback for icon glyphs (⏴ ⏵ ↻).
+fn fonts() -> FontDefinitions {
+    let mut fonts = FontDefinitions::default();
+    fonts
+        .font_data
+        .insert("inter".to_owned(), Arc::new(FontData::from_static(INTER)));
+    fonts
+        .families
+        .entry(FontFamily::Proportional)
+        .or_default()
+        .insert(0, "inter".to_owned());
+    fonts
+}
+
 fn visuals(palette: &Palette) -> Visuals {
-    let radius = CornerRadius::same(METRICS.corner_radius);
     let mut visuals = Visuals::light();
 
     visuals.panel_fill = color(palette.background);
     visuals.window_fill = color(palette.surface);
-    visuals.text_edit_bg_color = Some(color(palette.surface));
-    visuals.extreme_bg_color = color(palette.surface);
+    visuals.window_stroke = Stroke::new(LINE_WIDTH, color(palette.border));
+    visuals.text_edit_bg_color = Some(color(palette.chip));
+    visuals.extreme_bg_color = color(palette.chip);
     visuals.override_text_color = Some(color(palette.text));
     visuals.weak_text_color = Some(color(palette.text_muted));
     visuals.hyperlink_color = color(palette.accent_strong);
-    visuals.selection.bg_fill = color(palette.chip);
+    visuals.selection.bg_fill = color(palette.border);
     visuals.selection.stroke = Stroke::new(LINE_WIDTH, color(palette.accent));
+    visuals.text_cursor.stroke = Stroke::new(LINE_WIDTH * 2.0, color(palette.accent));
 
     let border = Stroke::new(LINE_WIDTH, color(palette.border));
     let text = Stroke::new(LINE_WIDTH, color(palette.text));
+    let none = Stroke::NONE;
     let widgets = &mut visuals.widgets;
     widgets.noninteractive.bg_stroke = border;
     widgets.noninteractive.fg_stroke = text;
     widgets.inactive.weak_bg_fill = color(palette.background);
-    widgets.inactive.bg_fill = color(palette.surface);
-    widgets.inactive.bg_stroke = border;
+    widgets.inactive.bg_fill = color(palette.chip);
+    widgets.inactive.bg_stroke = none;
     widgets.inactive.fg_stroke = text;
     widgets.hovered.weak_bg_fill = color(palette.chip);
     widgets.hovered.bg_fill = color(palette.chip);
-    widgets.hovered.bg_stroke = border;
+    widgets.hovered.bg_stroke = none;
     widgets.hovered.fg_stroke = text;
+    widgets.hovered.expansion = 0.0;
     widgets.active.weak_bg_fill = color(palette.border);
     widgets.active.bg_fill = color(palette.border);
-    widgets.active.bg_stroke = Stroke::new(LINE_WIDTH, color(palette.accent));
+    widgets.active.bg_stroke = none;
     widgets.active.fg_stroke = text;
+    widgets.active.expansion = 0.0;
     for state in [
         &mut widgets.noninteractive,
         &mut widgets.inactive,
@@ -54,11 +101,12 @@ fn visuals(palette: &Palette) -> Visuals {
         &mut widgets.active,
         &mut widgets.open,
     ] {
-        state.corner_radius = radius;
+        state.corner_radius = CornerRadius::same(METRICS.corner_radius);
     }
     visuals
 }
 
-fn color(rgb: Rgb) -> Color32 {
+/// Converts a theme color for egui.
+pub(super) fn color(rgb: Rgb) -> Color32 {
     Color32::from_rgb(rgb.r, rgb.g, rgb.b)
 }

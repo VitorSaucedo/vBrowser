@@ -1,21 +1,25 @@
 //! Native UI: the single top bar drawn with egui, with the page composited below it.
 
+mod brand;
 mod omnibox;
 mod style;
 mod toolbar;
 
 use std::sync::Arc;
 
-use egui::{Frame, LayerId, Margin, PaintCallback, Panel};
+use egui::{Frame, LayerId, Margin, PaintCallback, Panel, Stroke};
 use egui_glow::{CallbackFn, EguiGlow, EventResponse};
 use vb_engine::{PageCompositor, PageRect, PageState, SurfaceSize, WebAddress};
-use vb_theme::METRICS;
+use vb_theme::{LIGHT, METRICS};
 use winit::event::WindowEvent;
 use winit::event_loop::ActiveEventLoop;
 use winit::window::Window;
 
 use self::toolbar::Toolbar;
 use crate::i18n::Strings;
+
+/// Space between the window edges and the first and last controls.
+const TOOLBAR_SIDE_MARGIN: i8 = 8;
 
 /// Something the user asked the browser to do.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -112,11 +116,16 @@ impl Ui {
         egui.run(window, |ui| {
             let frame = Frame::NONE
                 .fill(ui.visuals().panel_fill)
-                .inner_margin(Margin::symmetric(6, 0));
-            Panel::top("toolbar")
+                .inner_margin(Margin::symmetric(TOOLBAR_SIDE_MARGIN, 0));
+            let bar = Panel::top("toolbar")
                 .exact_size(METRICS.toolbar_height)
                 .frame(frame)
                 .show_inside(ui, |ui| toolbar.show(ui, page, strings, &mut actions));
+            // Hairline between the bar and the page.
+            let bar_rect = bar.response.rect;
+            let border = Stroke::new(style::LINE_WIDTH, style::color(LIGHT.border));
+            ui.painter()
+                .hline(bar_rect.x_range(), bar_rect.bottom() - 0.5, border);
 
             let page_rect = ui.available_rect_before_wrap();
             let scale = ui.ctx().pixels_per_point();
