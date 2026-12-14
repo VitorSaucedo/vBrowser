@@ -1,0 +1,6 @@
+[env]
+# Stylo's style threads get a fixed 512 KiB stack by default, which debug
+# builds can overflow on deeply nested pages ("StyleThread has overflowed its
+# stack"). Read at compile time by stylo's `STYLE_THREAD_STACK_SIZE_KB`. The
+# stack is reserved address space, so unused pages cost no RAM.
+SERVO_STYLE_THREAD_STACK_SIZE_KB = "2048"
