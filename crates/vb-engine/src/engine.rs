@@ -9,7 +9,7 @@ use servo::{
     WindowRenderingContext,
 };
 
-use crate::{EngineError, EngineWaker, ScaleFactor, SurfaceSize, WebAddress};
+use crate::{EngineError, EngineInput, EngineWaker, ScaleFactor, SurfaceSize, WebAddress};
 
 /// The browser engine attached to one native window.
 ///
@@ -91,6 +91,20 @@ impl Engine {
     pub fn resize(&self, size: SurfaceSize) {
         if let Some(webview) = &self.webview {
             webview.resize(size.into());
+        }
+    }
+
+    /// Delivers one input event to the web view; ignored while no page is open.
+    pub fn handle_input(&self, input: EngineInput) {
+        if let Some(webview) = &self.webview {
+            webview.notify_input_event(input.into_servo());
+        }
+    }
+
+    /// Tells Servo whether the window has keyboard focus, so pages see focus and blur.
+    pub fn set_focused(&self, focused: bool) {
+        if let Some(webview) = &self.webview {
+            webview.set_focused(focused);
         }
     }
 

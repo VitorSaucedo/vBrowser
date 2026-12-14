@@ -5,10 +5,14 @@
 
 mod engine;
 mod error;
+mod input;
 mod types;
 mod waker;
 
 pub use engine::Engine;
 pub use error::EngineError;
+pub use input::{
+    ButtonState, EngineInput, KeyInput, PointerButton, ScrollDelta, ViewportPoint, keyboard,
+};
 pub use types::{ScaleFactor, SurfaceSize, WebAddress};
 pub use waker::EngineWaker;
