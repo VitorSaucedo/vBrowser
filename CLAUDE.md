@@ -95,6 +95,12 @@ Notas:
 - A primeira compilação do Servo é longa (dezenas de minutos) e ocupa vários GB. Não interprete isso como travamento.
 - As dependências de sistema do Servo variam por distro. Siga o guia oficial do Servo e registre aqui o que funcionou em cada uma.
 
+**Dependências de sistema que funcionaram (servo 0.9.0):**
+
+| Distro | Pacotes |
+|---|---|
+| Arch | Compilou com: `gcc`, `python`, `pkgconf`, `fontconfig`, `freetype2`, `libxkbcommon`, `wayland`, `mesa`, `libx11`. Não precisou de `clang`, `cmake` nem `nasm` (2026-12-14). |
+
 ---
 
 ## 5. Como o Claude deve trabalhar
@@ -188,3 +194,4 @@ As páginas `vbrowser://newtab`, `vbrowser://settings` etc. ficam em `resources/
 | Data | Mudança | Motivo |
 |---|---|---|
 | 2026-12-14 | Criação do documento | Início do projeto sobre o Servo |
+| 2026-12-14 | Servo fixado em 0.9.0, toolchain 1.99.1, tabela de dependências de sistema na seção 4 | Primeira integração do motor (ADR 0001) |
