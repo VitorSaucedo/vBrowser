@@ -15,7 +15,7 @@ use winit::window::{Window, WindowId};
 use crate::input::InputTranslator;
 
 /// Page opened at startup until there is a new tab page.
-const START_PAGE: &str = "https://servo.org";
+const START_PAGE: &str = "https://google.com";
 
 fn main() -> anyhow::Result<()> {
     let event_loop = EventLoop::<EngineWake>::with_user_event()
