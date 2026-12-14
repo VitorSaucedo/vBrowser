@@ -12,6 +12,7 @@ publish = false
 [workspace.dependencies]
 # Internal crates
 vb-engine = { path = "crates/vb-engine" }
+vb-tabs = { path = "crates/vb-tabs" }
 vb-theme = { path = "crates/vb-theme" }
 
 # Web engine: exact pin, only `vb-engine` may use it (ARQ-01, GIT-07).
