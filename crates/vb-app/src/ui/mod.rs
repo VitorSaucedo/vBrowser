@@ -1,0 +1,160 @@
+//! Native UI: the single top bar drawn with egui, with the page composited below it.
+
+mod omnibox;
+mod style;
+mod toolbar;
+
+use std::sync::Arc;
+
+use egui::{Frame, LayerId, Margin, PaintCallback, Panel};
+use egui_glow::{CallbackFn, EguiGlow, EventResponse};
+use vb_engine::{PageCompositor, PageRect, PageState, SurfaceSize, WebAddress};
+use vb_theme::METRICS;
+use winit::event::WindowEvent;
+use winit::event_loop::ActiveEventLoop;
+use winit::window::Window;
+
+use self::toolbar::Toolbar;
+use crate::i18n::Strings;
+
+/// Something the user asked the browser to do.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Action {
+    Open(WebAddress),
+    Back,
+    Forward,
+    Reload,
+}
+
+/// Where the page sits in the window after a UI frame, in physical pixels.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct PageArea {
+    /// Distance from the window's top edge to the page.
+    pub(crate) top: f32,
+    /// Size of the page area.
+    pub(crate) size: SurfaceSize,
+}
+
+/// The result of one UI frame.
+#[derive(Debug)]
+pub(crate) struct UiFrame {
+    pub(crate) actions: Vec<Action>,
+    pub(crate) page_area: PageArea,
+}
+
+/// The browser chrome around the page.
+pub(crate) struct Ui {
+    egui: EguiGlow,
+    toolbar: Toolbar,
+    strings: Strings,
+}
+
+impl Ui {
+    /// Sets egui up on the GL context the engine draws with (it must be current).
+    pub(crate) fn new(
+        event_loop: &ActiveEventLoop,
+        gl: Arc<egui_glow::glow::Context>,
+        strings: Strings,
+    ) -> Self {
+        let egui = EguiGlow::new(event_loop, gl, None, None, false);
+        style::apply(&egui.egui_ctx);
+        Self {
+            egui,
+            toolbar: Toolbar::default(),
+            strings,
+        }
+    }
+
+    /// Feeds a window event to egui.
+    pub(crate) fn on_window_event(
+        &mut self,
+        window: &Window,
+        event: &WindowEvent,
+    ) -> EventResponse {
+        self.egui.on_window_event(window, event)
+    }
+
+    /// Whether a UI widget (the address field) has keyboard focus.
+    pub(crate) fn wants_keyboard(&self) -> bool {
+        self.egui.egui_ctx.egui_wants_keyboard_input()
+    }
+
+    /// Whether egui needs another frame, for example to animate the spinner.
+    pub(crate) fn needs_repaint(&self) -> bool {
+        self.egui.egui_ctx.has_requested_repaint()
+    }
+
+    /// Lays out the UI and queues the page to be composited below the bar.
+    pub(crate) fn run(
+        &mut self,
+        window: &Window,
+        page: Option<&PageState>,
+        mut compositor: Option<PageCompositor>,
+    ) -> UiFrame {
+        let Self {
+            egui,
+            toolbar,
+            strings,
+        } = self;
+        let mut actions = Vec::new();
+        let mut page_area = PageArea {
+            top: 0.0,
+            size: SurfaceSize {
+                width: 0,
+                height: 0,
+            },
+        };
+
+        egui.run(window, |ui| {
+            let frame = Frame::NONE
+                .fill(ui.visuals().panel_fill)
+                .inner_margin(Margin::symmetric(6, 0));
+            Panel::top("toolbar")
+                .exact_size(METRICS.toolbar_height)
+                .frame(frame)
+                .show_inside(ui, |ui| toolbar.show(ui, page, strings, &mut actions));
+
+            let page_rect = ui.available_rect_before_wrap();
+            let scale = ui.ctx().pixels_per_point();
+            page_area = PageArea {
+                top: page_rect.min.y * scale,
+                size: SurfaceSize {
+                    width: (page_rect.width() * scale).round() as u32,
+                    height: (page_rect.height() * scale).round() as u32,
+                },
+            };
+
+            // `run` takes an `FnMut`, so the one-shot compositor is moved out with `take`.
+            if let Some(compositor) = compositor.take() {
+                let callback = CallbackFn::new(move |info, painter| {
+                    let viewport = info.viewport_in_pixels();
+                    let target = PageRect {
+                        left: viewport.left_px,
+                        bottom: viewport.from_bottom_px,
+                        width: viewport.width_px,
+                        height: viewport.height_px,
+                    };
+                    compositor.draw(painter.gl(), target);
+                });
+                ui.ctx()
+                    .layer_painter(LayerId::background())
+                    .add(PaintCallback {
+                        rect: page_rect,
+                        callback: Arc::new(callback),
+                    });
+            }
+        });
+
+        UiFrame { actions, page_area }
+    }
+
+    /// Paints the frame laid out by [`Ui::run`] into the current framebuffer.
+    pub(crate) fn paint(&mut self, window: &Window) {
+        self.egui.paint(window);
+    }
+
+    /// Frees GL resources; the engine's GL context must be current.
+    pub(crate) fn destroy(&mut self) {
+        self.egui.destroy();
+    }
+}

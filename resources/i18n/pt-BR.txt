@@ -1,0 +1,8 @@
+# Textos da interface do Vbrowser (pt-BR).
+# Formato: chave = texto. Linhas começando com # são comentários.
+
+back = Voltar
+forward = Avançar
+reload = Recarregar
+address_hint = Pesquisar ou digitar endereço
+loading = Carregando…

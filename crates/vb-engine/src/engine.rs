@@ -1,51 +1,48 @@
-//! Owns the Servo instance, the window's rendering context and the web views.
+//! Owns the Servo instance, the rendering surfaces and the web view.
 
+use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use euclid::Scale;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
-use servo::{
-    RenderingContext, Servo, ServoBuilder, WebView, WebViewBuilder, WebViewDelegate,
-    WindowRenderingContext,
-};
+use servo::{Servo, ServoBuilder, WebView, WebViewBuilder, WebViewDelegate};
 
-use crate::{EngineError, EngineInput, EngineWaker, ScaleFactor, SurfaceSize, WebAddress};
+use crate::rendering::Surfaces;
+use crate::{
+    EngineError, EngineInput, EngineWaker, PageCompositor, PageState, ScaleFactor, SurfaceSize,
+    WebAddress,
+};
 
 /// The browser engine attached to one native window.
 ///
-/// Must be created and used on the UI thread after the window exists.
+/// Must be created and used on the UI thread after the window exists. Each frame:
+/// [`Engine::paint_page`], draw the UI with [`Engine::page_compositor`] inside it,
+/// then [`Engine::present`].
 pub struct Engine {
     servo: Servo,
-    rendering_context: Rc<WindowRenderingContext>,
+    surfaces: Surfaces,
     delegate: Rc<ViewDelegate>,
     webview: Option<WebView>,
+    page_size: Cell<Option<SurfaceSize>>,
 }
 
 impl Engine {
     /// Starts Servo and binds it to `window`.
     ///
-    /// `on_new_frame` runs on the UI thread whenever a new frame is ready; it
-    /// should ask the window to redraw, which then calls [`Engine::paint`].
+    /// `request_redraw` runs on the UI thread whenever the page has a new frame or
+    /// its state (URL, title, loading, history) changed.
     pub fn new<W>(
         window: &W,
         size: SurfaceSize,
         waker: EngineWaker,
-        on_new_frame: impl Fn() + 'static,
+        request_redraw: impl Fn() + 'static,
     ) -> Result<Self, EngineError>
     where
         W: HasDisplayHandle + HasWindowHandle,
     {
         install_crypto_provider();
-
-        let display_handle = window.display_handle().map_err(EngineError::WindowHandle)?;
-        let window_handle = window.window_handle().map_err(EngineError::WindowHandle)?;
-        let rendering_context = Rc::new(
-            WindowRenderingContext::new(display_handle, window_handle, size.into())
-                .map_err(|error| EngineError::RenderingContext(format!("{error:?}")))?,
-        );
-        rendering_context
-            .make_current()
-            .map_err(|error| EngineError::RenderingContext(format!("{error:?}")))?;
+        let surfaces = Surfaces::new(window, size)?;
 
         let servo = ServoBuilder::default()
             .event_loop_waker(Box::new(waker))
@@ -54,19 +51,19 @@ impl Engine {
 
         Ok(Self {
             servo,
-            rendering_context,
+            surfaces,
             delegate: Rc::new(ViewDelegate {
-                on_new_frame: Box::new(on_new_frame),
+                request_redraw: Box::new(request_redraw),
             }),
             webview: None,
+            page_size: Cell::new(None),
         })
     }
 
-    /// Opens `address` in the engine's web view, replacing any page shown before.
+    /// Opens `address` in a new web view, replacing any page shown before.
     pub fn open(&mut self, address: WebAddress, scale: ScaleFactor) {
-        let rendering_context: Rc<dyn RenderingContext> = self.rendering_context.clone();
         let delegate: Rc<dyn WebViewDelegate> = self.delegate.clone();
-        let webview = WebViewBuilder::new(&self.servo, rendering_context)
+        let webview = WebViewBuilder::new(&self.servo, self.surfaces.page())
             .url(address.into_url())
             .hidpi_scale_factor(Scale::new(scale.get()))
             .delegate(delegate)
@@ -74,23 +71,94 @@ impl Engine {
         self.webview = Some(webview);
     }
 
+    /// Navigates the current web view to `address`.
+    pub fn load(&self, address: WebAddress) {
+        if let Some(webview) = &self.webview {
+            webview.load(address.into_url());
+        }
+    }
+
+    /// Goes one step back in history, if possible.
+    pub fn go_back(&self) {
+        if let Some(webview) = self
+            .webview
+            .as_ref()
+            .filter(|webview| webview.can_go_back())
+        {
+            webview.go_back(1);
+        }
+    }
+
+    /// Goes one step forward in history, if possible.
+    pub fn go_forward(&self) {
+        if let Some(webview) = self
+            .webview
+            .as_ref()
+            .filter(|webview| webview.can_go_forward())
+        {
+            webview.go_forward(1);
+        }
+    }
+
+    /// Reloads the current page.
+    pub fn reload(&self) {
+        if let Some(webview) = &self.webview {
+            webview.reload();
+        }
+    }
+
+    /// What the UI should show about the current page.
+    pub fn page_state(&self) -> Option<PageState> {
+        self.webview.as_ref().map(PageState::of)
+    }
+
     /// Lets Servo process pending work. Call after every wake-up and window event.
     pub fn spin(&self) {
         self.servo.spin_event_loop();
     }
 
-    /// Draws the current frame and presents it on the window.
-    pub fn paint(&self) {
+    /// The GL function table the UI must use to draw into the same window.
+    pub fn gl(&self) -> Arc<glow::Context> {
+        self.surfaces.gl()
+    }
+
+    /// Makes the window's GL context current, for UI setup and teardown.
+    pub fn make_gl_current(&self) -> Result<(), EngineError> {
+        self.surfaces.make_current()
+    }
+
+    /// Renders the page's latest frame into its offscreen framebuffer.
+    pub fn paint_page(&self) -> Result<(), EngineError> {
+        self.surfaces.make_current()?;
         if let Some(webview) = &self.webview {
             webview.paint();
-            self.rendering_context.present();
         }
+        Ok(())
+    }
+
+    /// A copier that draws the page into the window; see [`PageCompositor`].
+    pub fn page_compositor(&self) -> Option<PageCompositor> {
+        self.surfaces.compositor()
+    }
+
+    /// Draws the window: binds its framebuffer, runs `draw_ui`, and presents.
+    pub fn present(&self, draw_ui: impl FnOnce()) -> Result<(), EngineError> {
+        self.surfaces.present(draw_ui)
     }
 
     /// Follows a change in the window's inner size.
-    pub fn resize(&self, size: SurfaceSize) {
+    pub fn resize_window(&self, size: SurfaceSize) {
+        self.surfaces.resize_window(size);
+    }
+
+    /// Sets the size of the area the page occupies (the window minus the toolbar).
+    pub fn resize_page(&self, size: SurfaceSize) {
+        if size.is_empty() || self.page_size.get() == Some(size) {
+            return;
+        }
         if let Some(webview) = &self.webview {
             webview.resize(size.into());
+            self.page_size.set(Some(size));
         }
     }
 
@@ -118,12 +186,28 @@ impl Engine {
 
 /// Receives Servo's per-view notifications on the UI thread.
 struct ViewDelegate {
-    on_new_frame: Box<dyn Fn()>,
+    request_redraw: Box<dyn Fn()>,
 }
 
 impl WebViewDelegate for ViewDelegate {
     fn notify_new_frame_ready(&self, _webview: WebView) {
-        (self.on_new_frame)();
+        (self.request_redraw)();
+    }
+
+    fn notify_url_changed(&self, _webview: WebView, _url: url::Url) {
+        (self.request_redraw)();
+    }
+
+    fn notify_page_title_changed(&self, _webview: WebView, _title: Option<String>) {
+        (self.request_redraw)();
+    }
+
+    fn notify_load_status_changed(&self, _webview: WebView, _status: servo::LoadStatus) {
+        (self.request_redraw)();
+    }
+
+    fn notify_history_changed(&self, _webview: WebView, _entries: Vec<url::Url>, _current: usize) {
+        (self.request_redraw)();
     }
 }
 

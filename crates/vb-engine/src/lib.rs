@@ -6,6 +6,8 @@
 mod engine;
 mod error;
 mod input;
+mod page;
+mod rendering;
 mod types;
 mod waker;
 
@@ -14,5 +16,7 @@ pub use error::EngineError;
 pub use input::{
     ButtonState, EngineInput, KeyInput, PointerButton, ScrollDelta, ViewportPoint, keyboard,
 };
-pub use types::{ScaleFactor, SurfaceSize, WebAddress};
+pub use page::{LoadState, PageState};
+pub use rendering::{PageCompositor, PageRect};
+pub use types::{ScaleFactor, SearchEngine, SurfaceSize, WebAddress};
 pub use waker::EngineWaker;

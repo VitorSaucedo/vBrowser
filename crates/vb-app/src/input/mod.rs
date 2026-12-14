@@ -13,12 +13,19 @@ use winit::keyboard::{Key as WinitKey, KeyLocation, ModifiersState};
 /// and turns window events into [`EngineInput`].
 #[derive(Debug, Default)]
 pub(crate) struct InputTranslator {
-    /// Last pointer position inside the window; `None` once it leaves.
+    /// Last pointer position over the page; `None` while it is elsewhere.
     pointer: Option<ViewportPoint>,
     modifiers: ModifiersState,
+    /// Distance in physical pixels from the window's top edge to the page.
+    page_top: f32,
 }
 
 impl InputTranslator {
+    /// Tells the translator where the page starts, below the toolbar.
+    pub(crate) fn set_page_top(&mut self, page_top: f32) {
+        self.page_top = page_top;
+    }
+
     /// Returns the engine input for `event`, or `None` if it is not page input.
     pub(crate) fn translate(&mut self, event: &WindowEvent) -> Option<EngineInput> {
         match event {
@@ -27,7 +34,11 @@ impl InputTranslator {
                 None
             }
             WindowEvent::CursorMoved { position, .. } => {
-                let point = viewport_point(*position);
+                let point = viewport_point(*position, self.page_top);
+                if point.y < 0.0 {
+                    // Over the toolbar: for the page, the pointer has left.
+                    return self.pointer.take().map(|_| EngineInput::PointerLeft);
+                }
                 self.pointer = Some(point);
                 Some(EngineInput::PointerMoved(point))
             }
@@ -50,11 +61,11 @@ impl InputTranslator {
     }
 }
 
-fn viewport_point(position: PhysicalPosition<f64>) -> ViewportPoint {
+fn viewport_point(position: PhysicalPosition<f64>, page_top: f32) -> ViewportPoint {
     // Window coordinates fit comfortably in f32; the precision lost is sub-pixel.
     ViewportPoint {
         x: position.x as f32,
-        y: position.y as f32,
+        y: position.y as f32 - page_top,
     }
 }
 
@@ -174,6 +185,36 @@ mod tests {
                 point: ViewportPoint { x: 12.0, y: 34.0 },
             })
         );
+    }
+
+    #[test]
+    fn page_top_offsets_the_pointer() {
+        let mut translator = InputTranslator::default();
+        translator.set_page_top(40.0);
+        assert_eq!(
+            translator.translate(&moved(5.0, 50.0)),
+            Some(EngineInput::PointerMoved(ViewportPoint { x: 5.0, y: 10.0 }))
+        );
+    }
+
+    #[test]
+    fn pointer_over_toolbar_is_outside_the_page() {
+        let mut translator = InputTranslator::default();
+        translator.set_page_top(40.0);
+        assert_eq!(translator.translate(&moved(5.0, 10.0)), None);
+        assert_eq!(
+            translator.translate(&left_click(ElementState::Pressed)),
+            None
+        );
+
+        translator.translate(&moved(5.0, 60.0));
+        assert_eq!(
+            translator.translate(&moved(5.0, 39.0)),
+            Some(EngineInput::PointerLeft)
+        );
+        assert_eq!(translator.translate(&moved(5.0, 20.0)), None);
+        let delta = MouseScrollDelta::LineDelta(0.0, 1.0);
+        assert_eq!(translator.translate(&wheel(delta)), None);
     }
 
     #[test]

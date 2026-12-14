@@ -15,6 +15,21 @@ pub struct SurfaceSize {
     pub height: u32,
 }
 
+impl SurfaceSize {
+    /// Whether either side is zero, as with a minimized window.
+    pub fn is_empty(self) -> bool {
+        self.width == 0 || self.height == 0
+    }
+
+    /// The same size with each side raised to at least one pixel.
+    pub(crate) fn at_least_one(self) -> Self {
+        Self {
+            width: self.width.max(1),
+            height: self.height.max(1),
+        }
+    }
+}
+
 impl From<SurfaceSize> for dpi::PhysicalSize<u32> {
     fn from(size: SurfaceSize) -> Self {
         Self::new(size.width, size.height)
@@ -71,6 +86,31 @@ impl WebAddress {
 
     pub(crate) fn into_url(self) -> Url {
         self.0
+    }
+}
+
+/// A web search provider used when the address field holds a query.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SearchEngine {
+    /// Google, the default (`busca_padrao`).
+    Google,
+}
+
+impl SearchEngine {
+    /// The address that searches for `query`, with the query properly encoded.
+    ///
+    /// ```
+    /// use vb_engine::{SearchEngine, WebAddress};
+    /// let address = SearchEngine::Google.search("rust lang");
+    /// assert_eq!(address, WebAddress::parse("https://www.google.com/search?q=rust+lang").unwrap());
+    /// ```
+    pub fn search(self, query: &str) -> WebAddress {
+        let base = match self {
+            Self::Google => "https://www.google.com/search",
+        };
+        let url = Url::parse_with_params(base, [("q", query)])
+            .expect("search base URLs are valid constants");
+        WebAddress(url)
     }
 }
 
@@ -144,6 +184,49 @@ mod tests {
                 "{text:?} should be rejected"
             );
         }
+    }
+
+    #[test]
+    fn surface_size_emptiness() {
+        assert!(
+            SurfaceSize {
+                width: 0,
+                height: 10
+            }
+            .is_empty()
+        );
+        assert!(
+            !SurfaceSize {
+                width: 1,
+                height: 1
+            }
+            .is_empty()
+        );
+        let grown = SurfaceSize {
+            width: 0,
+            height: 0,
+        }
+        .at_least_one();
+        assert_eq!(
+            grown,
+            SurfaceSize {
+                width: 1,
+                height: 1
+            }
+        );
+    }
+
+    #[test]
+    fn search_encodes_the_query() {
+        let address = SearchEngine::Google.search("ação & 1+1=2 #tag?");
+        let url = address.into_url();
+        assert_eq!(url.host_str(), Some("www.google.com"));
+        assert_eq!(url.path(), "/search");
+        let pairs: Vec<_> = url.query_pairs().collect();
+        assert_eq!(pairs.len(), 1);
+        assert_eq!(pairs[0].0, "q");
+        assert_eq!(pairs[0].1, "ação & 1+1=2 #tag?");
+        assert_eq!(url.fragment(), None);
     }
 
     #[test]
