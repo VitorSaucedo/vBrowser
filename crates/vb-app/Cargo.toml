@@ -15,6 +15,10 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow = { workspace = true }
+egui = { workspace = true }
+egui-winit = { workspace = true }
+egui_glow = { workspace = true }
 tracing = { workspace = true }
 vb-engine = { workspace = true }
+vb-theme = { workspace = true }
 winit = { workspace = true }

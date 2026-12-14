@@ -18,3 +18,4 @@ servo = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 url = { workspace = true }
+glow = { workspace = true }
