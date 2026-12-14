@@ -5,7 +5,10 @@
 
 use std::f32::consts::PI;
 
-use egui::{Color32, Painter, Pos2, Stroke, Vec2, vec2};
+use egui::{Color32, Painter, Pos2, Response, Sense, Stroke, Vec2, vec2};
+use vb_theme::{LIGHT, METRICS};
+
+use super::style::{LINE_WIDTH, color};
 
 /// Side of the design box every icon is drawn in.
 const DESIGN_SIZE: f32 = 16.0;
@@ -16,6 +19,8 @@ pub(super) enum Icon {
     Back,
     Forward,
     Reload,
+    NewTab,
+    Close,
 }
 
 /// Paints `icon` centered on `center`, `size` logical pixels wide.
@@ -33,6 +38,8 @@ fn polylines(icon: Icon, center: Pos2, size: f32) -> Vec<Vec<Pos2>> {
         Icon::Back => arrow(-1.0),
         Icon::Forward => arrow(1.0),
         Icon::Reload => reload(),
+        Icon::NewTab => plus(),
+        Icon::Close => cross(),
     };
     design
         .into_iter()
@@ -46,6 +53,22 @@ fn arrow(direction: f32) -> Vec<Vec<Vec2>> {
     let shaft = vec![vec2(-6.0 * direction, 0.0), tip];
     let head = vec![vec2(1.0 * direction, -5.0), tip, vec2(1.0 * direction, 5.0)];
     vec![shaft, head]
+}
+
+/// A plus sign.
+fn plus() -> Vec<Vec<Vec2>> {
+    vec![
+        vec![vec2(-6.0, 0.0), vec2(6.0, 0.0)],
+        vec![vec2(0.0, -6.0), vec2(0.0, 6.0)],
+    ]
+}
+
+/// An "×".
+fn cross() -> Vec<Vec<Vec2>> {
+    vec![
+        vec![vec2(-5.0, -5.0), vec2(5.0, 5.0)],
+        vec![vec2(-5.0, 5.0), vec2(5.0, -5.0)],
+    ]
 }
 
 /// A clockwise arc with an arrowhead at its upper-right end.
@@ -81,15 +104,85 @@ fn rotate(vector: Vec2, angle: f32) -> Vec2 {
 }
 
 /// Faded color for icons of disabled buttons (exempt from WCAG contrast).
-pub(super) fn disabled(color: Color32) -> Color32 {
+fn disabled(color: Color32) -> Color32 {
     color.gamma_multiply(0.5)
+}
+
+/// Size of a round icon button and of the icon inside it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct ButtonSize {
+    pub(super) side: f32,
+    pub(super) icon: f32,
+}
+
+impl ButtonSize {
+    /// Toolbar buttons.
+    pub(super) const REGULAR: Self = Self {
+        side: METRICS.control_height,
+        icon: METRICS.icon_size,
+    };
+    /// Close buttons inside tabs.
+    pub(super) const SMALL: Self = Self {
+        side: METRICS.small_button_size,
+        icon: METRICS.small_icon_size,
+    };
+}
+
+/// A round icon button: chip background on hover, accent ring when focused by
+/// keyboard, faded icon when disabled. The tooltip shows in every state.
+pub(super) fn button(
+    ui: &mut egui::Ui,
+    icon: Icon,
+    enabled: bool,
+    label: &str,
+    size: ButtonSize,
+) -> Response {
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, response) = ui.allocate_exact_size(vec2(size.side, size.side), sense);
+    let painter = ui.painter();
+    let center = rect.center();
+    let radius = size.side / 2.0;
+
+    if enabled && response.is_pointer_button_down_on() {
+        painter.circle_filled(center, radius, color(LIGHT.border));
+    } else if enabled && response.hovered() {
+        painter.circle_filled(center, radius, color(LIGHT.chip));
+    }
+    if response.has_focus() {
+        let ring = Stroke::new(LINE_WIDTH, color(LIGHT.accent));
+        painter.circle_stroke(center, radius - LINE_WIDTH, ring);
+    }
+
+    let ink = if enabled {
+        color(LIGHT.text)
+    } else {
+        disabled(color(LIGHT.text_muted))
+    };
+    paint(
+        painter,
+        icon,
+        center,
+        size.icon,
+        Stroke::new(METRICS.icon_stroke, ink),
+    );
+    response.on_hover_text(label)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const ALL: [Icon; 3] = [Icon::Back, Icon::Forward, Icon::Reload];
+    const ALL: [Icon; 5] = [
+        Icon::Back,
+        Icon::Forward,
+        Icon::Reload,
+        Icon::NewTab,
+        Icon::Close,
+    ];
 
     #[test]
     fn icons_stay_inside_their_box() {

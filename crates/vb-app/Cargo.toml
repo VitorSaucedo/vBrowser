@@ -20,5 +20,6 @@ egui-winit = { workspace = true }
 egui_glow = { workspace = true }
 tracing = { workspace = true }
 vb-engine = { workspace = true }
+vb-tabs = { workspace = true }
 vb-theme = { workspace = true }
 winit = { workspace = true }

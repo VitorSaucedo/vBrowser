@@ -1,6 +1,5 @@
-//! Owns the Servo instance, the rendering surfaces and the web view.
+//! Owns the Servo instance, the rendering surfaces and the open pages.
 
-use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -8,13 +7,15 @@ use euclid::Scale;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use servo::{Servo, ServoBuilder, WebView, WebViewBuilder, WebViewDelegate};
 
+use crate::pages::Pages;
 use crate::rendering::Surfaces;
 use crate::{
-    EngineError, EngineInput, EngineWaker, PageCompositor, PageState, ScaleFactor, SurfaceSize,
-    WebAddress,
+    EngineError, EngineEvent, EngineInput, EngineWaker, PageCompositor, PageId, PageState,
+    ScaleFactor, SurfaceSize, WebAddress,
 };
 
-/// The browser engine attached to one native window.
+/// The browser engine attached to one native window, with any number of pages
+/// (one per tab) of which at most one is active: shown, painted and receiving input.
 ///
 /// Must be created and used on the UI thread after the window exists. Each frame:
 /// [`Engine::paint_page`], draw the UI with [`Engine::page_compositor`] inside it,
@@ -22,19 +23,21 @@ use crate::{
 pub struct Engine {
     servo: Servo,
     surfaces: Surfaces,
-    delegate: Rc<ViewDelegate>,
-    webview: Option<WebView>,
-    page_size: Cell<Option<SurfaceSize>>,
+    pages: Rc<Pages>,
+    active: Option<PageId>,
+    window_focused: bool,
 }
 
 impl Engine {
     /// Starts Servo and binds it to `window`.
     ///
-    /// `request_redraw` runs on the UI thread whenever the page has a new frame or
-    /// its state (URL, title, loading, history) changed.
+    /// `request_redraw` runs on the UI thread whenever a page has a new frame,
+    /// its state (URL, title, loading, history) changed, or an [`EngineEvent`]
+    /// is waiting in [`Engine::take_events`].
     pub fn new<W>(
         window: &W,
         size: SurfaceSize,
+        scale: ScaleFactor,
         waker: EngineWaker,
         request_redraw: impl Fn() + 'static,
     ) -> Result<Self, EngineError>
@@ -49,67 +52,96 @@ impl Engine {
             .build();
         servo.setup_logging();
 
+        let pages = Rc::new(Pages::new(surfaces.page(), scale, Box::new(request_redraw)));
         Ok(Self {
             servo,
             surfaces,
-            delegate: Rc::new(ViewDelegate {
-                request_redraw: Box::new(request_redraw),
-            }),
-            webview: None,
-            page_size: Cell::new(None),
+            pages,
+            active: None,
+            window_focused: true,
         })
     }
 
-    /// Opens `address` in a new web view, replacing any page shown before.
-    pub fn open(&mut self, address: WebAddress, scale: ScaleFactor) {
-        let delegate: Rc<dyn WebViewDelegate> = self.delegate.clone();
-        let webview = WebViewBuilder::new(&self.servo, self.surfaces.page())
+    /// Opens `address` in a new, hidden page. Call [`Engine::activate_page`] to show it.
+    pub fn open_page(&mut self, address: WebAddress) -> PageId {
+        let delegate: Rc<dyn WebViewDelegate> = self.pages.clone();
+        let webview = WebViewBuilder::new(&self.servo, self.pages.page_context())
             .url(address.into_url())
-            .hidpi_scale_factor(Scale::new(scale.get()))
+            .hidpi_scale_factor(Scale::new(self.pages.scale().get()))
             .delegate(delegate)
             .build();
-        self.webview = Some(webview);
+        self.pages.insert(webview)
     }
 
-    /// Navigates the current web view to `address`.
+    /// Shows `page` and gives it input; every other page is hidden, which also
+    /// lets Servo throttle it. Returns `false` for unknown pages.
+    pub fn activate_page(&mut self, page: PageId) -> bool {
+        if self.pages.get(page).is_none() {
+            return false;
+        }
+        for webview in self.pages.all() {
+            if webview.id() == page.0 {
+                webview.show();
+                webview.set_focused(self.window_focused);
+            } else {
+                webview.hide();
+                webview.set_focused(false);
+            }
+        }
+        self.active = Some(page);
+        true
+    }
+
+    /// Closes `page`. If it was active, no page is active until the next
+    /// [`Engine::activate_page`].
+    pub fn close_page(&mut self, page: PageId) {
+        drop(self.pages.remove(page));
+        if self.active == Some(page) {
+            self.active = None;
+        }
+    }
+
+    /// The page that is shown and receives input.
+    pub fn active_page(&self) -> Option<PageId> {
+        self.active
+    }
+
+    /// What the UI should show about `page`.
+    pub fn page_state(&self, page: PageId) -> Option<PageState> {
+        self.pages.get(page).as_ref().map(PageState::of)
+    }
+
+    /// Page events (opened or closed by content) since the last call.
+    pub fn take_events(&self) -> Vec<EngineEvent> {
+        self.pages.take_events()
+    }
+
+    /// Navigates the active page to `address`.
     pub fn load(&self, address: WebAddress) {
-        if let Some(webview) = &self.webview {
+        if let Some(webview) = self.active_webview() {
             webview.load(address.into_url());
         }
     }
 
-    /// Goes one step back in history, if possible.
+    /// Goes one step back in the active page's history, if possible.
     pub fn go_back(&self) {
-        if let Some(webview) = self
-            .webview
-            .as_ref()
-            .filter(|webview| webview.can_go_back())
-        {
+        if let Some(webview) = self.active_webview().filter(WebView::can_go_back) {
             webview.go_back(1);
         }
     }
 
-    /// Goes one step forward in history, if possible.
+    /// Goes one step forward in the active page's history, if possible.
     pub fn go_forward(&self) {
-        if let Some(webview) = self
-            .webview
-            .as_ref()
-            .filter(|webview| webview.can_go_forward())
-        {
+        if let Some(webview) = self.active_webview().filter(WebView::can_go_forward) {
             webview.go_forward(1);
         }
     }
 
-    /// Reloads the current page.
+    /// Reloads the active page.
     pub fn reload(&self) {
-        if let Some(webview) = &self.webview {
+        if let Some(webview) = self.active_webview() {
             webview.reload();
         }
-    }
-
-    /// What the UI should show about the current page.
-    pub fn page_state(&self) -> Option<PageState> {
-        self.webview.as_ref().map(PageState::of)
     }
 
     /// Lets Servo process pending work. Call after every wake-up and window event.
@@ -127,10 +159,10 @@ impl Engine {
         self.surfaces.make_current()
     }
 
-    /// Renders the page's latest frame into its offscreen framebuffer.
+    /// Renders the active page's latest frame into its offscreen framebuffer.
     pub fn paint_page(&self) -> Result<(), EngineError> {
         self.surfaces.make_current()?;
-        if let Some(webview) = &self.webview {
+        if let Some(webview) = self.active_webview() {
             webview.paint();
         }
         Ok(())
@@ -155,63 +187,51 @@ impl Engine {
         self.surfaces.resize_window(size);
     }
 
-    /// Sets the size of the area the page occupies (the window minus the toolbar).
+    /// Sets the size of the area pages occupy (the window minus the toolbar).
+    /// All pages share one framebuffer, so resizing the active one resizes all.
     pub fn resize_page(&self, size: SurfaceSize) {
-        if size.is_empty() || self.page_size.get() == Some(size) {
+        let Some(webview) = self.active_webview() else {
             return;
-        }
-        if let Some(webview) = &self.webview {
+        };
+        let current = webview.size();
+        let changed = current.width != size.width as f32 || current.height != size.height as f32;
+        if changed && !size.is_empty() {
             webview.resize(size.into());
-            self.page_size.set(Some(size));
         }
     }
 
-    /// Delivers one input event to the web view; ignored while no page is open.
+    /// Delivers one input event to the active page.
     pub fn handle_input(&self, input: EngineInput) {
-        if let Some(webview) = &self.webview {
+        if let Some(webview) = self.active_webview() {
             webview.notify_input_event(input.into_servo());
         }
     }
 
     /// Tells Servo whether the window has keyboard focus, so pages see focus and blur.
-    pub fn set_focused(&self, focused: bool) {
-        if let Some(webview) = &self.webview {
+    pub fn set_focused(&mut self, focused: bool) {
+        self.window_focused = focused;
+        if let Some(webview) = self.active_webview() {
             webview.set_focused(focused);
         }
     }
 
-    /// Follows a change in the window's HiDPI scale factor.
+    /// Follows a change in the window's HiDPI scale factor, for every page.
     pub fn set_scale_factor(&self, scale: ScaleFactor) {
-        if let Some(webview) = &self.webview {
+        self.pages.set_scale(scale);
+        for webview in self.pages.all() {
             webview.set_hidpi_scale_factor(Scale::new(scale.get()));
         }
     }
+
+    fn active_webview(&self) -> Option<WebView> {
+        self.pages.get(self.active?)
+    }
 }
 
-/// Receives Servo's per-view notifications on the UI thread.
-struct ViewDelegate {
-    request_redraw: Box<dyn Fn()>,
-}
-
-impl WebViewDelegate for ViewDelegate {
-    fn notify_new_frame_ready(&self, _webview: WebView) {
-        (self.request_redraw)();
-    }
-
-    fn notify_url_changed(&self, _webview: WebView, _url: url::Url) {
-        (self.request_redraw)();
-    }
-
-    fn notify_page_title_changed(&self, _webview: WebView, _title: Option<String>) {
-        (self.request_redraw)();
-    }
-
-    fn notify_load_status_changed(&self, _webview: WebView, _status: servo::LoadStatus) {
-        (self.request_redraw)();
-    }
-
-    fn notify_history_changed(&self, _webview: WebView, _entries: Vec<url::Url>, _current: usize) {
-        (self.request_redraw)();
+impl Drop for Engine {
+    /// Closes every page before Servo itself shuts down.
+    fn drop(&mut self) {
+        self.pages.clear();
     }
 }
 

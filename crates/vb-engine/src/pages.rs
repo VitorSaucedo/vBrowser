@@ -1,0 +1,132 @@
+//! The open web views and the delegate that reports what happens to them.
+
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use euclid::Scale;
+use servo::{
+    CreateNewWebViewRequest, LoadStatus, RenderingContext, WebView, WebViewDelegate, WebViewId,
+};
+use url::Url;
+
+use crate::{EngineEvent, PageId, ScaleFactor};
+
+/// Every open web view, shared by the engine and Servo's delegate callbacks.
+///
+/// Methods hand out clones of `WebView` (a cheap handle) and never keep a
+/// borrow while calling into Servo, so delegate callbacks can always borrow.
+pub(crate) struct Pages {
+    views: RefCell<HashMap<WebViewId, WebView>>,
+    events: RefCell<Vec<EngineEvent>>,
+    page_context: Rc<dyn RenderingContext>,
+    scale: Cell<ScaleFactor>,
+    request_redraw: Box<dyn Fn()>,
+}
+
+impl Pages {
+    pub(crate) fn new(
+        page_context: Rc<dyn RenderingContext>,
+        scale: ScaleFactor,
+        request_redraw: Box<dyn Fn()>,
+    ) -> Self {
+        Self {
+            views: RefCell::default(),
+            events: RefCell::default(),
+            page_context,
+            scale: Cell::new(scale),
+            request_redraw,
+        }
+    }
+
+    pub(crate) fn page_context(&self) -> Rc<dyn RenderingContext> {
+        self.page_context.clone()
+    }
+
+    pub(crate) fn scale(&self) -> ScaleFactor {
+        self.scale.get()
+    }
+
+    pub(crate) fn set_scale(&self, scale: ScaleFactor) {
+        self.scale.set(scale);
+    }
+
+    /// Stores a new web view, hidden until the app activates it.
+    pub(crate) fn insert(&self, webview: WebView) -> PageId {
+        webview.hide();
+        let id = webview.id();
+        self.views.borrow_mut().insert(id, webview);
+        PageId(id)
+    }
+
+    pub(crate) fn get(&self, page: PageId) -> Option<WebView> {
+        self.views.borrow().get(&page.0).cloned()
+    }
+
+    /// Forgets a web view; Servo closes it once the last handle is dropped.
+    pub(crate) fn remove(&self, page: PageId) -> Option<WebView> {
+        self.views.borrow_mut().remove(&page.0)
+    }
+
+    /// Drops every web view. Each one holds this delegate, so they form an
+    /// `Rc` cycle that only this breaks.
+    pub(crate) fn clear(&self) {
+        let views = std::mem::take(&mut *self.views.borrow_mut());
+        drop(views);
+    }
+
+    pub(crate) fn all(&self) -> Vec<WebView> {
+        self.views.borrow().values().cloned().collect()
+    }
+
+    pub(crate) fn take_events(&self) -> Vec<EngineEvent> {
+        std::mem::take(&mut *self.events.borrow_mut())
+    }
+
+    fn report(&self, event: EngineEvent) {
+        self.events.borrow_mut().push(event);
+        (self.request_redraw)();
+    }
+}
+
+impl WebViewDelegate for Pages {
+    fn notify_new_frame_ready(&self, _webview: WebView) {
+        (self.request_redraw)();
+    }
+
+    fn notify_url_changed(&self, _webview: WebView, _url: Url) {
+        (self.request_redraw)();
+    }
+
+    fn notify_page_title_changed(&self, _webview: WebView, _title: Option<String>) {
+        (self.request_redraw)();
+    }
+
+    fn notify_load_status_changed(&self, _webview: WebView, _status: LoadStatus) {
+        (self.request_redraw)();
+    }
+
+    fn notify_history_changed(&self, _webview: WebView, _entries: Vec<Url>, _current: usize) {
+        (self.request_redraw)();
+    }
+
+    /// A page asked for a new one (`target=_blank`, `window.open`). The new web
+    /// view must be stored now, or Servo drops it.
+    fn request_create_new(&self, parent: WebView, request: CreateNewWebViewRequest) {
+        let webview = request
+            .builder(self.page_context())
+            .hidpi_scale_factor(Scale::new(self.scale().get()))
+            .delegate(parent.delegate())
+            .build();
+        let page = self.insert(webview);
+        self.report(EngineEvent::PageOpened {
+            page,
+            opener: PageId(parent.id()),
+        });
+    }
+
+    /// The page closed itself (`window.close()`); the app decides what to show next.
+    fn notify_closed(&self, webview: WebView) {
+        self.report(EngineEvent::PageClosed(PageId(webview.id())));
+    }
+}

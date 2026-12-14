@@ -15,15 +15,21 @@ pub(crate) enum Text {
     Reload,
     AddressHint,
     Loading,
+    NewTab,
+    CloseTab,
+    Untitled,
 }
 
 impl Text {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 8] = [
         Self::Back,
         Self::Forward,
         Self::Reload,
         Self::AddressHint,
         Self::Loading,
+        Self::NewTab,
+        Self::CloseTab,
+        Self::Untitled,
     ];
 
     fn key(self) -> &'static str {
@@ -33,6 +39,9 @@ impl Text {
             Self::Reload => "reload",
             Self::AddressHint => "address_hint",
             Self::Loading => "loading",
+            Self::NewTab => "new_tab",
+            Self::CloseTab => "close_tab",
+            Self::Untitled => "untitled",
         }
     }
 
@@ -92,7 +101,8 @@ impl Strings {
 mod tests {
     use super::*;
 
-    const COMPLETE: &str = "back = B\nforward = F\nreload = R\naddress_hint = A\nloading = L\n";
+    const COMPLETE: &str = "back = B\nforward = F\nreload = R\naddress_hint = A\nloading = L\n\
+                            new_tab = N\nclose_tab = C\nuntitled = U\n";
 
     #[test]
     fn shipped_pt_br_is_complete() {

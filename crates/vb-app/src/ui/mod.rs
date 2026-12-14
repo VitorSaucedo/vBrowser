@@ -1,16 +1,18 @@
 //! Native UI: the single top bar drawn with egui, with the page composited below it.
 
+mod address;
 mod brand;
 mod icons;
 mod omnibox;
 mod style;
+mod tab_strip;
 mod toolbar;
 
 use std::sync::Arc;
 
 use egui::{Frame, LayerId, Margin, PaintCallback, Panel, Stroke};
 use egui_glow::{CallbackFn, EguiGlow, EventResponse};
-use vb_engine::{PageCompositor, PageRect, PageState, SurfaceSize, WebAddress};
+use vb_engine::{PageCompositor, PageId, PageRect, PageState, SurfaceSize, WebAddress};
 use vb_theme::{LIGHT, METRICS};
 use winit::event::WindowEvent;
 use winit::event_loop::ActiveEventLoop;
@@ -25,10 +27,36 @@ const TOOLBAR_SIDE_MARGIN: i8 = 8;
 /// Something the user asked the browser to do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Action {
+    /// Navigate the active tab.
     Open(WebAddress),
     Back,
     Forward,
     Reload,
+    NewTab,
+    CloseTab(PageId),
+    ActivateTab(PageId),
+}
+
+/// One tab as the UI shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct TabInfo {
+    pub(crate) page: PageId,
+    /// `None` while the page has nothing to report yet.
+    pub(crate) state: Option<PageState>,
+}
+
+/// What the browser chrome shows in one frame: the tabs in order and the active one.
+#[derive(Debug)]
+pub(crate) struct Chrome<'a> {
+    pub(crate) tabs: &'a [TabInfo],
+    pub(crate) active: Option<PageId>,
+}
+
+impl Chrome<'_> {
+    fn active_tab(&self) -> Option<&TabInfo> {
+        let active = self.active?;
+        self.tabs.iter().find(|tab| tab.page == active)
+    }
 }
 
 /// Where the page sits in the window after a UI frame, in physical pixels.
@@ -79,6 +107,11 @@ impl Ui {
         self.egui.on_window_event(window, event)
     }
 
+    /// Focuses the address field on the next frame (Ctrl+L, new tab).
+    pub(crate) fn focus_address(&mut self) {
+        self.toolbar.focus_address();
+    }
+
     /// Whether a UI widget (the address field) has keyboard focus.
     pub(crate) fn wants_keyboard(&self) -> bool {
         self.egui.egui_ctx.egui_wants_keyboard_input()
@@ -97,7 +130,7 @@ impl Ui {
     pub(crate) fn run(
         &mut self,
         window: &Window,
-        page: Option<&PageState>,
+        chrome: &Chrome<'_>,
         mut place_page: impl FnMut(PageArea) -> Option<PageCompositor>,
     ) -> UiFrame {
         let Self {
@@ -121,7 +154,7 @@ impl Ui {
             let bar = Panel::top("toolbar")
                 .exact_size(METRICS.toolbar_height)
                 .frame(frame)
-                .show_inside(ui, |ui| toolbar.show(ui, page, strings, &mut actions));
+                .show_inside(ui, |ui| toolbar.show(ui, chrome, strings, &mut actions));
             // Hairline between the bar and the page.
             let bar_rect = bar.response.rect;
             let border = Stroke::new(style::LINE_WIDTH, style::color(LIGHT.border));
