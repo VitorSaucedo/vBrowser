@@ -109,6 +109,16 @@ pub struct Metrics {
     pub icon_size: f32,
     /// Stroke width of toolbar icons.
     pub icon_stroke: f32,
+    /// Side of small buttons, such as a tab's close button.
+    pub small_button_size: f32,
+    /// Icon box inside small buttons.
+    pub small_icon_size: f32,
+    /// Narrowest an inactive tab may get before the tab row scrolls.
+    pub tab_min_width: f32,
+    /// Widest an inactive tab may get.
+    pub tab_max_width: f32,
+    /// Narrowest the active tab (the address field) may get.
+    pub address_min_width: f32,
 }
 
 /// The compact metrics of visual C.
@@ -122,6 +132,11 @@ pub const METRICS: Metrics = Metrics {
     brand_size: 22.0,
     icon_size: 16.0,
     icon_stroke: 1.75,
+    small_button_size: 20.0,
+    small_icon_size: 10.0,
+    tab_min_width: 96.0,
+    tab_max_width: 200.0,
+    address_min_width: 280.0,
 };
 
 /// Font sizes in logical pixels.
@@ -147,6 +162,9 @@ const _: () = {
     assert!(METRICS.control_height < METRICS.toolbar_height);
     assert!(METRICS.brand_size <= METRICS.control_height);
     assert!(METRICS.icon_size <= METRICS.control_height);
+    assert!(METRICS.small_button_size <= METRICS.control_height);
+    assert!(METRICS.small_icon_size <= METRICS.small_button_size);
+    assert!(METRICS.tab_min_width <= METRICS.tab_max_width);
 };
 
 #[cfg(test)]
