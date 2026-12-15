@@ -1,18 +1,13 @@
 //! Filter list parsing shared by the build script and the library.
 
-use adblock::lists::{FilterSet, ParseOptions, RuleTypes};
+use adblock::lists::{FilterSet, ParseOptions};
 
-/// A filter set with only the network rules of `lists` (Adblock Plus syntax).
-/// Cosmetic rules are dropped: element hiding is not implemented, and they
-/// would only cost memory. Lines that do not parse are skipped.
-pub(crate) fn network_rules(lists: &[&str]) -> FilterSet {
+/// A filter set with the network and cosmetic (element hiding) rules of
+/// `lists`, in Adblock Plus syntax. Lines that do not parse are skipped.
+pub(crate) fn filter_set(lists: &[&str]) -> FilterSet {
     let mut filters = FilterSet::new(false);
     for list in lists {
-        let options = ParseOptions {
-            rule_types: RuleTypes::NetworkOnly,
-            ..ParseOptions::default()
-        };
-        filters.add_filter_list((*list).to_owned(), options);
+        filters.add_filter_list((*list).to_owned(), ParseOptions::default());
     }
     filters
 }
