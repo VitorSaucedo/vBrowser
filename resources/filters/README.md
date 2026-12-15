@@ -1,7 +1,7 @@
 # Filter lists
 
 Compiled into the binary by `crates/vb-shield/build.rs`, which parses the
-network rules into a ready blocking engine. The lists themselves are not
+network and element hiding rules into a ready blocking engine. The lists themselves are not
 modified. Changing a file here rebuilds the engine on the next build.
 
 | File | List | Source | Version | SHA-256 |
