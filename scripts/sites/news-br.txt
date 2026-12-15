@@ -1,0 +1,10 @@
+# Brazilian news portals with many ads and trackers, for measuring blocking.
+# One address per line; blank lines and lines starting with # are skipped.
+https://g1.globo.com
+https://www.uol.com.br
+https://www.terra.com.br
+https://www.cnnbrasil.com.br
+https://www.metropoles.com
+https://noticias.r7.com
+https://www.estadao.com.br
+https://www.correiobraziliense.com.br
