@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{new_tab}}</title>
+  <link rel="stylesheet" href="vbrowser://shared/theme.css">
+  <link rel="stylesheet" href="newtab.css">
+  <script type="module" src="newtab.js"></script>
+</head>
+<body>
+  <main class="start">
+    <div class="brand" aria-hidden="true">
+      <span class="stroke left"></span>
+      <span class="stroke right"></span>
+    </div>
+    <h1 id="greeting"
+        data-morning="{{greeting_morning}}"
+        data-afternoon="{{greeting_afternoon}}"
+        data-evening="{{greeting_evening}}">{{new_tab}}</h1>
+    <form class="search" role="search" method="get" action="{{search_action}}">
+      <label class="visually-hidden" for="query">{{search}}</label>
+      <input id="query" name="{{search_field}}" type="text" autocomplete="off"
+             placeholder="{{search_hint}}">
+      <button type="submit">{{search}}</button>
+    </form>
+  </main>
+</body>
+</html>

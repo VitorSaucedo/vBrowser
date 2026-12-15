@@ -4,7 +4,7 @@ use std::fmt;
 
 use url::Url;
 
-use crate::EngineError;
+use crate::{EngineError, INTERNAL_SCHEME};
 
 /// Size of a drawing surface in physical pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,22 +64,26 @@ impl ScaleFactor {
     }
 }
 
-/// An `http` or `https` address that the engine can open.
+/// An address the engine can open: `http`, `https`, or one of the browser's
+/// own `vbrowser://` pages.
 ///
 /// ```
 /// use vb_engine::WebAddress;
 /// assert!(WebAddress::parse("https://servo.org").is_ok());
+/// assert!(WebAddress::parse("vbrowser://newtab").is_ok());
 /// assert!(WebAddress::parse("file:///etc/passwd").is_err());
 /// ```
 #[derive(Clone, PartialEq, Eq)]
 pub struct WebAddress(Url);
 
 impl WebAddress {
-    /// Parses untrusted text into a web address, accepting only `http` and `https` (SEG-03).
+    /// Parses untrusted text into an address, accepting only `http`, `https`
+    /// and `vbrowser` with a page name (SEG-03).
     pub fn parse(text: &str) -> Result<Self, EngineError> {
         let url = Url::parse(text).map_err(EngineError::InvalidUrl)?;
         match url.scheme() {
             "http" | "https" => Ok(Self(url)),
+            INTERNAL_SCHEME if url.host_str().is_some_and(|host| !host.is_empty()) => Ok(Self(url)),
             other => Err(EngineError::UnsupportedScheme(other.to_owned())),
         }
     }
@@ -105,12 +109,23 @@ impl SearchEngine {
     /// assert_eq!(address, WebAddress::parse("https://www.google.com/search?q=rust+lang").unwrap());
     /// ```
     pub fn search(self, query: &str) -> WebAddress {
-        let base = match self {
-            Self::Google => "https://www.google.com/search",
-        };
-        let url = Url::parse_with_params(base, [("q", query)])
+        let url = Url::parse_with_params(self.form_action(), [(self.query_field(), query)])
             .expect("search base URLs are valid constants");
         WebAddress(url)
+    }
+
+    /// The address a search form submits to with `GET`.
+    pub fn form_action(self) -> &'static str {
+        match self {
+            Self::Google => "https://www.google.com/search",
+        }
+    }
+
+    /// The name of the query parameter in a search form.
+    pub fn query_field(self) -> &'static str {
+        match self {
+            Self::Google => "q",
+        }
     }
 }
 
@@ -156,6 +171,22 @@ mod tests {
     fn web_address_accepts_http_and_https() {
         assert!(WebAddress::parse("https://servo.org").is_ok());
         assert!(WebAddress::parse("http://example.com/a?b=c").is_ok());
+    }
+
+    #[test]
+    fn web_address_accepts_internal_pages() {
+        assert!(WebAddress::parse("vbrowser://newtab").is_ok());
+        assert!(WebAddress::parse("vbrowser://newtab/").is_ok());
+    }
+
+    #[test]
+    fn web_address_rejects_internal_scheme_without_page() {
+        for text in ["vbrowser:newtab", "vbrowser:///newtab", "vbrowser://"] {
+            assert!(
+                WebAddress::parse(text).is_err(),
+                "{text} should be rejected"
+            );
+        }
     }
 
     #[test]

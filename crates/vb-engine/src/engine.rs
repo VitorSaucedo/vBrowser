@@ -7,11 +7,12 @@ use euclid::Scale;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use servo::{Servo, ServoBuilder, WebView, WebViewBuilder, WebViewDelegate};
 
+use crate::internal;
 use crate::pages::Pages;
 use crate::rendering::Surfaces;
 use crate::{
-    EngineError, EngineEvent, EngineInput, EngineWaker, PageCompositor, PageId, PageState,
-    ScaleFactor, SurfaceSize, WebAddress,
+    EngineError, EngineEvent, EngineInput, EngineWaker, InternalPages, PageCompositor, PageId,
+    PageState, ScaleFactor, SurfaceSize, WebAddress,
 };
 
 /// The browser engine attached to one native window, with any number of pages
@@ -33,12 +34,14 @@ impl Engine {
     ///
     /// `request_redraw` runs on the UI thread whenever a page has a new frame,
     /// its state (URL, title, loading, history) changed, or an [`EngineEvent`]
-    /// is waiting in [`Engine::take_events`].
+    /// is waiting in [`Engine::take_events`]. `internal_pages` serves every
+    /// `vbrowser://` address.
     pub fn new<W>(
         window: &W,
         size: SurfaceSize,
         scale: ScaleFactor,
         waker: EngineWaker,
+        internal_pages: impl InternalPages,
         request_redraw: impl Fn() + 'static,
     ) -> Result<Self, EngineError>
     where
@@ -49,6 +52,7 @@ impl Engine {
 
         let servo = ServoBuilder::default()
             .event_loop_waker(Box::new(waker))
+            .protocol_registry(internal::registry(internal_pages))
             .build();
         servo.setup_logging();
 

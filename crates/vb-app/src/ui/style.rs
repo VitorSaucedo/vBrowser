@@ -8,9 +8,6 @@ use egui::{
 };
 use vb_theme::{LIGHT, METRICS, Palette, Rgb, TYPOGRAPHY};
 
-/// Inter, the interface font, embedded so it never comes from the network (WEB-04).
-const INTER: &[u8] = include_bytes!("../../../../resources/fonts/inter/Inter-Regular.ttf");
-
 /// Width of borders and focus rings, in logical pixels.
 pub(super) const LINE_WIDTH: f32 = 1.0;
 
@@ -48,9 +45,10 @@ pub(crate) fn apply(ctx: &egui::Context) {
 /// Inter first; egui's bundled fonts stay as fallback for glyphs Inter lacks.
 fn fonts() -> FontDefinitions {
     let mut fonts = FontDefinitions::default();
-    fonts
-        .font_data
-        .insert("inter".to_owned(), Arc::new(FontData::from_static(INTER)));
+    fonts.font_data.insert(
+        "inter".to_owned(),
+        Arc::new(FontData::from_static(crate::fonts::INTER)),
+    );
     fonts
         .families
         .entry(FontFamily::Proportional)

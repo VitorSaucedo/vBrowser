@@ -1,0 +1,91 @@
+/* New tab page. Colors and fonts come from vbrowser://shared/theme.css (WEB-02). */
+
+.start {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  padding: 18vh 24px 0;
+  box-sizing: border-box;
+}
+
+/* The brand symbol in CSS: Servo does not style inline SVG from stylesheets.
+   Same geometry as the toolbar symbol: a V through (21,23), (32,43), (43,23)
+   in a 64 px circle, drawn as two 6 px round-capped bars pivoting on the tip. */
+.brand {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--vb-accent);
+}
+
+.brand .stroke {
+  position: absolute;
+  left: 29px;
+  top: 17.2px;
+  width: 6px;
+  height: 28.8px;
+  border-radius: 3px;
+  background: var(--vb-on-accent);
+  transform-origin: 3px 25.8px;
+}
+
+.brand .left {
+  transform: rotate(-28.8deg);
+}
+
+.brand .right {
+  transform: rotate(28.8deg);
+}
+
+#greeting {
+  margin: 24px 0 32px;
+  font-family: var(--vb-font-display);
+  font-weight: 500;
+  font-size: 32px;
+}
+
+.search {
+  display: flex;
+  width: 100%;
+  max-width: 560px;
+  gap: var(--vb-spacing);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--vb-border);
+  border-radius: 22px;
+  background: var(--vb-surface);
+  color: var(--vb-text);
+  font: inherit;
+}
+
+.search input::placeholder {
+  color: var(--vb-text-muted);
+}
+
+.search input:focus {
+  outline: none;
+  border-color: var(--vb-accent);
+}
+
+.search button {
+  height: 44px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 22px;
+  background: var(--vb-accent-strong);
+  color: var(--vb-on-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.search button:focus {
+  outline: 2px solid var(--vb-accent);
+  outline-offset: 2px;
+}

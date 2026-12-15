@@ -8481,6 +8481,7 @@ dependencies = [
  "dpi",
  "euclid",
  "glow",
+ "http",
  "raw-window-handle",
  "rustls",
  "servo",
