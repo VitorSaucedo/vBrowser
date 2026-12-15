@@ -14,9 +14,13 @@ block in Servo's resource loading delegate, with the decision logic in
 - `vb-shield` uses Brave's `adblock` crate (0.13.7, MPL-2.0) with its default
   `single-thread` feature: smaller and faster, and Servo calls the delegate on
   the UI thread anyway.
-- EasyList and EasyPrivacy are bundled (`resources/filters/`) and parsed once
-  at startup with `RuleTypes::NetworkOnly`, since cosmetic rules are not used
-  yet. Parsing takes about 0.12 s in a release build (2 s in debug).
+- EasyList and EasyPrivacy are bundled (`resources/filters/`) and parsed with
+  `RuleTypes::NetworkOnly`, since cosmetic rules are not used yet. Parsing
+  happens at compile time: `vb-shield`'s `build.rs` builds the engine and
+  embeds `Engine::serialize()` output (4.9 MB); startup only deserializes it,
+  which takes about 0.01 s in a release build instead of 0.12 s for parsing.
+  Build script and library use the same `adblock` version, which the format
+  requires, so the load skips re-verifying the data.
 - `vb-engine` defines its own `RequestFilter` trait and request type; the app
   adapts `vb_shield::Shield` to it (ARQ-02: neither crate imports the other).
 - `WebViewDelegate::load_web_resource` asks the filter about every
@@ -40,9 +44,8 @@ block in Servo's resource loading delegate, with the decision logic in
 - Memory (ARQ-06), measured with `scripts/compare-memory.sh` (8 mostly
   ad-free sites, debug build, 3 runs each, 2026-12-15): settled PSS grew from
   a median of 458 to 471 MiB (+13 MiB) and RSS from 682 to 724 MiB. This is the
-  engine's cost alone; on ad-heavy pages the skipped downloads offset it.
-  Building the engine at compile time (adblock can serialize it) would avoid
-  the startup parse and its temporary allocations.
+  engine's cost alone, measured before the engine was built at compile time;
+  on ad-heavy pages the skipped downloads offset it.
 - Lists only change with a new build until verified updates (SEG-04) exist.
 - Every subresource now waits for a decision on the UI thread. A busy UI
   thread delays requests; matching itself is fast.

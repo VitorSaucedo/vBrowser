@@ -4,14 +4,22 @@
 //! `resources/filters/` (EasyList and EasyPrivacy). Only network rules are
 //! loaded: hiding page elements (cosmetic filtering) is not done yet.
 
+mod rules;
+
 use adblock::Engine;
-use adblock::lists::{FilterSet, ParseOptions, RuleTypes};
 use adblock::request::Request;
 
-/// EasyList: ads. See `resources/filters/README.md` for source and license.
-const EASYLIST: &str = include_str!("../../../resources/filters/easylist.txt");
-/// EasyPrivacy: trackers. See `resources/filters/README.md`.
-const EASYPRIVACY: &str = include_str!("../../../resources/filters/easyprivacy.txt");
+/// The engine for the bundled lists, built and serialized by `build.rs`.
+/// See `resources/filters/README.md` for the lists' source and license.
+const BUNDLED_ENGINE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/bundled.dat"));
+
+/// Why the shield could not start.
+#[derive(Debug, thiserror::Error)]
+pub enum ShieldError {
+    /// The engine embedded at build time could not be loaded.
+    #[error("the bundled filter engine cannot be loaded: {0}")]
+    BundledEngine(String),
+}
 
 /// What a page is loading, as filter lists distinguish it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -80,25 +88,21 @@ pub struct Shield {
 }
 
 impl Shield {
-    /// A shield with the bundled EasyList and EasyPrivacy. Parsing takes a
-    /// noticeable moment, so build it once at startup.
-    pub fn bundled() -> Self {
-        Self::from_lists(&[EASYLIST, EASYPRIVACY])
+    /// A shield with the bundled EasyList and EasyPrivacy, loaded from the
+    /// engine `build.rs` prepared, so no list is parsed at startup.
+    pub fn bundled() -> Result<Self, ShieldError> {
+        let mut engine = Engine::default();
+        engine
+            .deserialize(BUNDLED_ENGINE)
+            .map_err(|error| ShieldError::BundledEngine(format!("{error:?}")))?;
+        Ok(Self { engine })
     }
 
     /// A shield with the network rules of the given lists, in Adblock Plus
     /// syntax. Lines that do not parse are skipped.
     pub fn from_lists(lists: &[&str]) -> Self {
-        let mut filters = FilterSet::new(false);
-        for list in lists {
-            let options = ParseOptions {
-                rule_types: RuleTypes::NetworkOnly,
-                ..ParseOptions::default()
-            };
-            filters.add_filter_list((*list).to_owned(), options);
-        }
         Self {
-            engine: Engine::new_with_filter_set(filters),
+            engine: Engine::new_with_filter_set(rules::network_rules(lists)),
         }
     }
 
@@ -223,7 +227,7 @@ mod tests {
 
     #[test]
     fn bundled_lists_block_known_trackers() {
-        let shield = Shield::bundled();
+        let shield = Shield::bundled().unwrap();
         let tracker = "https://www.googletagmanager.com/gtm.js?id=GTM-X";
         assert_eq!(
             shield.check(tracker, PAGE, ResourceKind::Script),

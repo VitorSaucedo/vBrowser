@@ -75,7 +75,7 @@ impl Running {
             ScaleFactor::new(window.scale_factor())?,
             waker,
             internal_pages,
-            load_shield(),
+            load_shield()?,
             move || redraw_target.request_redraw(),
         )
         .context("could not start the engine")?;
@@ -325,13 +325,13 @@ impl Drop for Running {
     }
 }
 
-/// The ad and tracker blocker with the bundled lists, timing the parse
-/// because it runs on every startup.
-fn load_shield() -> ShieldFilter {
+/// The ad and tracker blocker with the bundled lists, timed because it runs
+/// on every startup.
+fn load_shield() -> anyhow::Result<ShieldFilter> {
     let started = Instant::now();
-    let shield = Shield::bundled();
-    tracing::info!(elapsed = ?started.elapsed(), "filter lists loaded");
-    ShieldFilter::new(shield)
+    let shield = Shield::bundled().context("could not start ad and tracker blocking")?;
+    tracing::info!(elapsed = ?started.elapsed(), "filter engine loaded");
+    Ok(ShieldFilter::new(shield))
 }
 
 fn surface_size(size: PhysicalSize<u32>) -> SurfaceSize {
