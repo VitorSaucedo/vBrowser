@@ -1,9 +1,11 @@
 //! Vbrowser ad and tracker blocking decisions, testable without Servo.
 //!
 //! [`Shield`] wraps Brave's `adblock` engine with the filter lists bundled in
-//! `resources/filters/` (EasyList and EasyPrivacy). Only network rules are
-//! loaded: hiding page elements (cosmetic filtering) is not done yet.
+//! `resources/filters/` (EasyList, EasyPrivacy and EasyList Portuguese). It
+//! decides which requests load ([`Shield::check`]) and which page elements
+//! are hidden ([`Shield::page_selectors`], [`Shield::class_id_selectors`]).
 
+mod cosmetic;
 mod rules;
 
 use adblock::Engine;
@@ -88,7 +90,7 @@ pub struct Shield {
 }
 
 impl Shield {
-    /// A shield with the bundled EasyList and EasyPrivacy, loaded from the
+    /// A shield with the bundled lists (see `resources/filters/`), loaded from the
     /// engine `build.rs` prepared, so no list is parsed at startup.
     pub fn bundled() -> Result<Self, ShieldError> {
         let mut engine = Engine::default();
@@ -98,11 +100,11 @@ impl Shield {
         Ok(Self { engine })
     }
 
-    /// A shield with the network rules of the given lists, in Adblock Plus
-    /// syntax. Lines that do not parse are skipped.
+    /// A shield with the network and element hiding rules of the given lists,
+    /// in Adblock Plus syntax. Lines that do not parse are skipped.
     pub fn from_lists(lists: &[&str]) -> Self {
         Self {
-            engine: Engine::new_with_filter_set(rules::network_rules(lists)),
+            engine: Engine::new_with_filter_set(rules::filter_set(lists)),
         }
     }
 

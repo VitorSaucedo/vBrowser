@@ -11,6 +11,7 @@ use servo::{
 };
 use url::Url;
 
+use crate::cosmetic::{Cosmetics, ElementHider};
 use crate::filter::{self, FilterDecision, RequestFilter, ResourceRequest};
 use crate::{EngineEvent, PageId, ScaleFactor};
 
@@ -23,7 +24,8 @@ pub(crate) struct Pages {
     events: RefCell<Vec<EngineEvent>>,
     page_context: Rc<dyn RenderingContext>,
     scale: Cell<ScaleFactor>,
-    filter: Box<dyn RequestFilter>,
+    filter: Rc<dyn RequestFilter>,
+    cosmetics: Cosmetics,
     /// Requests blocked per page since its last navigation started.
     blocked: RefCell<HashMap<WebViewId, u32>>,
     request_redraw: Box<dyn Fn()>,
@@ -33,7 +35,8 @@ impl Pages {
     pub(crate) fn new(
         page_context: Rc<dyn RenderingContext>,
         scale: ScaleFactor,
-        filter: Box<dyn RequestFilter>,
+        filter: Rc<dyn RequestFilter>,
+        hider: Rc<dyn ElementHider>,
         request_redraw: Box<dyn Fn()>,
     ) -> Self {
         Self {
@@ -42,6 +45,7 @@ impl Pages {
             page_context,
             scale: Cell::new(scale),
             filter,
+            cosmetics: Cosmetics::new(hider),
             blocked: RefCell::default(),
             request_redraw,
         }
@@ -94,6 +98,13 @@ impl Pages {
         self.views.borrow().values().cloned().collect()
     }
 
+    /// Starts the element hiding steps queued by load status changes. Call
+    /// after each Servo event loop turn.
+    pub(crate) fn run_cosmetics(&self) {
+        self.cosmetics
+            .run(|id| self.views.borrow().get(&id).cloned());
+    }
+
     pub(crate) fn take_events(&self) -> Vec<EngineEvent> {
         std::mem::take(&mut *self.events.borrow_mut())
     }
@@ -121,6 +132,7 @@ impl WebViewDelegate for Pages {
         if status == LoadStatus::Started {
             self.blocked.borrow_mut().remove(&webview.id());
         }
+        self.cosmetics.on_load_status(&webview, status);
         (self.request_redraw)();
     }
 

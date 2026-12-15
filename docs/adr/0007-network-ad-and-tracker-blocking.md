@@ -15,7 +15,9 @@ block in Servo's resource loading delegate, with the decision logic in
   `single-thread` feature: smaller and faster, and Servo calls the delegate on
   the UI thread anyway.
 - EasyList and EasyPrivacy are bundled (`resources/filters/`) and parsed with
-  `RuleTypes::NetworkOnly`, since cosmetic rules are not used yet. Parsing
+  `RuleTypes::NetworkOnly`, since cosmetic rules are not used yet (since
+  ADR 0009, all rule types, with EasyList Portuguese added; the embedded
+  data is 6.3 MB). Parsing
   happens at compile time: `vb-shield`'s `build.rs` builds the engine and
   embeds `Engine::serialize()` output (4.9 MB); startup only deserializes it,
   which takes about 0.01 s in a release build instead of 0.12 s for parsing.
@@ -38,7 +40,7 @@ block in Servo's resource loading delegate, with the decision logic in
 ## Consequences
 
 - Space reserved for blocked ads stays empty on the page until cosmetic
-  filtering (element hiding) is added.
+  filtering (element hiding) is added. Done in ADR 0009.
 - Ad frames loaded as documents are not blocked by `$subdocument` rules if
   Servo reports them as `document`; their scripts and images still are.
 - Memory (ARQ-06), measured with `scripts/compare-memory.sh` (8 sites,

@@ -12,8 +12,9 @@ use crate::internal;
 use crate::pages::Pages;
 use crate::rendering::Surfaces;
 use crate::{
-    EngineError, EngineEvent, EngineInput, EngineWaker, InternalPages, PageCompositor, PageId,
-    PageState, RequestFilter, ScaleFactor, SurfaceSize, SuspendedPage, WebAddress,
+    ElementHider, EngineError, EngineEvent, EngineInput, EngineWaker, InternalPages,
+    PageCompositor, PageId, PageState, RequestFilter, ScaleFactor, SurfaceSize, SuspendedPage,
+    WebAddress,
 };
 
 /// The browser engine attached to one native window, with any number of pages
@@ -36,14 +37,15 @@ impl Engine {
     /// `request_redraw` runs on the UI thread whenever a page has a new frame,
     /// its state (URL, title, loading, history) changed, or an [`EngineEvent`]
     /// is waiting in [`Engine::take_events`]. `internal_pages` serves every
-    /// `vbrowser://` address; `filter` decides which subresources load.
+    /// `vbrowser://` address; `blocker` decides which subresources load and
+    /// which page elements are hidden.
     pub fn new<W>(
         window: &W,
         size: SurfaceSize,
         scale: ScaleFactor,
         waker: EngineWaker,
         internal_pages: impl InternalPages,
-        filter: impl RequestFilter,
+        blocker: impl RequestFilter + ElementHider,
         request_redraw: impl Fn() + 'static,
     ) -> Result<Self, EngineError>
     where
@@ -58,10 +60,12 @@ impl Engine {
             .build();
         servo.setup_logging();
 
+        let blocker = Rc::new(blocker);
         let pages = Rc::new(Pages::new(
             surfaces.page(),
             scale,
-            Box::new(filter),
+            Rc::clone(&blocker) as Rc<dyn RequestFilter>,
+            blocker,
             Box::new(request_redraw),
         ));
         Ok(Self {
@@ -186,6 +190,7 @@ impl Engine {
     /// Lets Servo process pending work. Call after every wake-up and window event.
     pub fn spin(&self) {
         self.servo.spin_event_loop();
+        self.pages.run_cosmetics();
     }
 
     /// The GL function table the UI must use to draw into the same window.

@@ -56,7 +56,7 @@ pub trait RequestFilter: 'static {
     fn check(&self, request: &ResourceRequest<'_>) -> FilterDecision;
 }
 
-/// A filter that allows everything.
+/// A filter that allows everything, and an [`crate::ElementHider`] that hides nothing.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AllowAll;
 
