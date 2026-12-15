@@ -3,7 +3,7 @@
 //! instead of parsing ~140 000 rules on every startup.
 
 use std::error::Error;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::{env, fs};
 
 use adblock::Engine;
@@ -15,7 +15,10 @@ mod rules;
 const LISTS: [&str; 2] = ["easylist.txt", "easyprivacy.txt"];
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let filters_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../resources/filters");
+    // Read at run time: `env!` would bake in the checkout the script was
+    // compiled for, which goes stale when checkouts share a target directory.
+    let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR")?);
+    let filters_dir = manifest_dir.join("../../resources/filters");
     let mut texts = Vec::new();
     for name in LISTS {
         let path = filters_dir.join(name);
