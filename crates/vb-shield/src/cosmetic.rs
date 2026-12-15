@@ -174,6 +174,16 @@ mod tests {
     }
 
     #[test]
+    fn bundled_portuguese_list_hides_brazilian_ad_slots() {
+        let shield = Shield::bundled().unwrap();
+        let g1 = shield.page_selectors("https://g1.globo.com/");
+        assert!(
+            g1.iter().any(|selector| selector == ".bstn-feed-ad"),
+            "{g1:?}"
+        );
+    }
+
+    #[test]
     fn ordinary_selectors_are_self_contained() {
         for selector in [
             ".ad",

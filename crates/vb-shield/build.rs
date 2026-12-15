@@ -12,7 +12,7 @@ use adblock::Engine;
 mod rules;
 
 /// Lists in `resources/filters/`, in the order they are added.
-const LISTS: [&str; 2] = ["easylist.txt", "easyprivacy.txt"];
+const LISTS: [&str; 3] = ["easylist.txt", "easyprivacy.txt", "easylistportuguese.txt"];
 
 fn main() -> Result<(), Box<dyn Error>> {
     // Read at run time: `env!` would bake in the checkout the script was
