@@ -48,6 +48,7 @@ impl SuspendedPage {
             load: LoadState::Loaded,
             can_go_back: false,
             can_go_forward: false,
+            blocked: 0,
         }
     }
 }
@@ -92,16 +93,19 @@ pub struct PageState {
     pub can_go_back: bool,
     /// Whether there is history to go forward to.
     pub can_go_forward: bool,
+    /// Ads and trackers blocked since the current page started loading.
+    pub blocked: u32,
 }
 
 impl PageState {
-    pub(crate) fn of(webview: &WebView) -> Self {
+    pub(crate) fn of(webview: &WebView, blocked: u32) -> Self {
         Self {
             url: webview.url().map(String::from),
             title: webview.page_title(),
             load: webview.load_status().into(),
             can_go_back: webview.can_go_back(),
             can_go_forward: webview.can_go_forward(),
+            blocked,
         }
     }
 }

@@ -10,6 +10,7 @@ use vb_engine::{LoadState, PageState};
 use vb_tabs::TabId;
 use vb_theme::{LIGHT, METRICS, TYPOGRAPHY};
 
+use super::badge::Badge;
 use super::icons::{self, ButtonSize, Icon};
 use super::style::{LINE_WIDTH, color};
 use super::{Action, omnibox};
@@ -90,7 +91,14 @@ impl AddressField {
                 ui.set_width((width - margins).max(0.0));
                 ui.set_height(METRICS.control_height - 2.0 * LINE_WIDTH);
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                    self.field(ui, id, loading, strings, actions);
+                    let blocked = state.map_or(0, |state| state.blocked);
+                    let badge = Badge::new(ui, blocked);
+                    let spacing = ui.spacing().item_spacing.x;
+                    let badge_width = badge.as_ref().map_or(0.0, |badge| badge.width() + spacing);
+                    self.field(ui, id, loading, badge_width, strings, actions);
+                    if let Some(badge) = badge {
+                        badge.show(ui, strings);
+                    }
                     if loading {
                         ui.add(Spinner::new().size(SPINNER_SIZE).color(color(LIGHT.accent)))
                             .on_hover_text(strings.get(Text::Loading));
@@ -113,12 +121,13 @@ impl AddressField {
         ui: &mut egui::Ui,
         id: Id,
         loading: bool,
+        badge_width: f32,
         strings: &Strings,
         actions: &mut Vec<Action>,
     ) {
         let spacing = ui.spacing().item_spacing.x;
         let spinner = if loading { SPINNER_SIZE + spacing } else { 0.0 };
-        let trailing = ButtonSize::SMALL.side + spacing + spinner;
+        let trailing = ButtonSize::SMALL.side + spacing + spinner + badge_width;
         let mut layouter = |ui: &egui::Ui, text: &dyn TextBuffer, wrap_width: f32| {
             let mut job = address_layout(text.as_str());
             job.wrap.max_width = wrap_width;

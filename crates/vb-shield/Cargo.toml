@@ -10,3 +10,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+adblock = { workspace = true }
+thiserror = { workspace = true }
+
+[build-dependencies]
+adblock = { workspace = true }

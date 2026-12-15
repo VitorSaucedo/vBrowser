@@ -1,12 +1,13 @@
 //! Everything that exists while the browser window is open: engine, UI and tabs.
 
 use std::rc::Rc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use anyhow::Context as _;
 use vb_engine::{
     Engine, EngineEvent, EngineWaker, PageState, ScaleFactor, SurfaceSize, WebAddress,
 };
+use vb_shield::Shield;
 use vb_tabs::{SuspensionPolicy, TabId};
 use winit::dpi::PhysicalSize;
 use winit::event::WindowEvent;
@@ -16,6 +17,7 @@ use winit::window::{Window, WindowId};
 use crate::i18n::Strings;
 use crate::input::InputTranslator;
 use crate::pages::{self, BundledPages};
+use crate::shield::ShieldFilter;
 use crate::shortcuts::{self, Command};
 use crate::tabs::BrowserTabs;
 use crate::ui::{Action, Chrome, Ui};
@@ -67,15 +69,19 @@ impl Running {
             }
         });
         let redraw_target = Rc::clone(&window);
+        let (shield, shield_load_time) = load_shield()?;
         let engine = Engine::new(
             window.as_ref(),
             surface_size(window.inner_size()),
             ScaleFactor::new(window.scale_factor())?,
             waker,
             internal_pages,
+            shield,
             move || redraw_target.request_redraw(),
         )
         .context("could not start the engine")?;
+        // Logged only now: Servo installs the logger while starting.
+        tracing::info!(elapsed = ?shield_load_time, "filter engine loaded");
 
         // `Engine::new` leaves its GL context current, which egui needs here.
         let ui = Ui::new(event_loop, engine.gl(), strings);
@@ -320,6 +326,14 @@ impl Drop for Running {
             Err(error) => tracing::warn!(%error, "could not free UI resources"),
         }
     }
+}
+
+/// The ad and tracker blocker with the bundled lists, and how long loading
+/// took, since it runs on every startup.
+fn load_shield() -> anyhow::Result<(ShieldFilter, Duration)> {
+    let started = Instant::now();
+    let shield = Shield::bundled().context("could not start ad and tracker blocking")?;
+    Ok((ShieldFilter::new(shield), started.elapsed()))
 }
 
 fn surface_size(size: PhysicalSize<u32>) -> SurfaceSize {

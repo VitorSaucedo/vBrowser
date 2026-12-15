@@ -150,6 +150,7 @@ mod tests {
             load: LoadState::Loaded,
             can_go_back: false,
             can_go_forward: false,
+            blocked: 0,
         }
     }
 

@@ -16,3 +16,7 @@ search_hint = Pesquisar no Google
 greeting_morning = Bom dia
 greeting_afternoon = Boa tarde
 greeting_evening = Boa noite
+
+# Bloqueio de anúncios e rastreadores (o número vem antes do texto)
+blocked_one = anúncio ou rastreador bloqueado nesta página
+blocked_many = anúncios e rastreadores bloqueados nesta página

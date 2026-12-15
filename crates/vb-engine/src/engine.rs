@@ -13,7 +13,7 @@ use crate::pages::Pages;
 use crate::rendering::Surfaces;
 use crate::{
     EngineError, EngineEvent, EngineInput, EngineWaker, InternalPages, PageCompositor, PageId,
-    PageState, ScaleFactor, SurfaceSize, SuspendedPage, WebAddress,
+    PageState, RequestFilter, ScaleFactor, SurfaceSize, SuspendedPage, WebAddress,
 };
 
 /// The browser engine attached to one native window, with any number of pages
@@ -36,13 +36,14 @@ impl Engine {
     /// `request_redraw` runs on the UI thread whenever a page has a new frame,
     /// its state (URL, title, loading, history) changed, or an [`EngineEvent`]
     /// is waiting in [`Engine::take_events`]. `internal_pages` serves every
-    /// `vbrowser://` address.
+    /// `vbrowser://` address; `filter` decides which subresources load.
     pub fn new<W>(
         window: &W,
         size: SurfaceSize,
         scale: ScaleFactor,
         waker: EngineWaker,
         internal_pages: impl InternalPages,
+        filter: impl RequestFilter,
         request_redraw: impl Fn() + 'static,
     ) -> Result<Self, EngineError>
     where
@@ -57,7 +58,12 @@ impl Engine {
             .build();
         servo.setup_logging();
 
-        let pages = Rc::new(Pages::new(surfaces.page(), scale, Box::new(request_redraw)));
+        let pages = Rc::new(Pages::new(
+            surfaces.page(),
+            scale,
+            Box::new(filter),
+            Box::new(request_redraw),
+        ));
         Ok(Self {
             servo,
             surfaces,
@@ -138,7 +144,10 @@ impl Engine {
 
     /// What the UI should show about `page`.
     pub fn page_state(&self, page: PageId) -> Option<PageState> {
-        self.pages.get(page).as_ref().map(PageState::of)
+        let blocked = self.pages.blocked(page);
+        self.pages
+            .get(page)
+            .map(|webview| PageState::of(&webview, blocked))
     }
 
     /// Page events (opened or closed by content) since the last call.

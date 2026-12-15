@@ -7,10 +7,11 @@ use std::rc::Rc;
 use euclid::Scale;
 use servo::{
     CreateNewWebViewRequest, LoadStatus, MediaSessionEvent, MediaSessionPlaybackState,
-    RenderingContext, WebView, WebViewDelegate, WebViewId,
+    RenderingContext, WebResourceLoad, WebResourceResponse, WebView, WebViewDelegate, WebViewId,
 };
 use url::Url;
 
+use crate::filter::{self, FilterDecision, RequestFilter, ResourceRequest};
 use crate::{EngineEvent, PageId, ScaleFactor};
 
 /// Every open web view, shared by the engine and Servo's delegate callbacks.
@@ -22,6 +23,9 @@ pub(crate) struct Pages {
     events: RefCell<Vec<EngineEvent>>,
     page_context: Rc<dyn RenderingContext>,
     scale: Cell<ScaleFactor>,
+    filter: Box<dyn RequestFilter>,
+    /// Requests blocked per page since its last navigation started.
+    blocked: RefCell<HashMap<WebViewId, u32>>,
     request_redraw: Box<dyn Fn()>,
 }
 
@@ -29,6 +33,7 @@ impl Pages {
     pub(crate) fn new(
         page_context: Rc<dyn RenderingContext>,
         scale: ScaleFactor,
+        filter: Box<dyn RequestFilter>,
         request_redraw: Box<dyn Fn()>,
     ) -> Self {
         Self {
@@ -36,6 +41,8 @@ impl Pages {
             events: RefCell::default(),
             page_context,
             scale: Cell::new(scale),
+            filter,
+            blocked: RefCell::default(),
             request_redraw,
         }
     }
@@ -64,14 +71,21 @@ impl Pages {
         self.views.borrow().get(&page.0).cloned()
     }
 
+    /// Requests blocked on `page` since its current navigation started.
+    pub(crate) fn blocked(&self, page: PageId) -> u32 {
+        self.blocked.borrow().get(&page.0).copied().unwrap_or(0)
+    }
+
     /// Forgets a web view; Servo closes it once the last handle is dropped.
     pub(crate) fn remove(&self, page: PageId) -> Option<WebView> {
+        self.blocked.borrow_mut().remove(&page.0);
         self.views.borrow_mut().remove(&page.0)
     }
 
     /// Drops every web view. Each one holds this delegate, so they form an
     /// `Rc` cycle that only this breaks.
     pub(crate) fn clear(&self) {
+        self.blocked.borrow_mut().clear();
         let views = std::mem::take(&mut *self.views.borrow_mut());
         drop(views);
     }
@@ -103,8 +117,38 @@ impl WebViewDelegate for Pages {
         (self.request_redraw)();
     }
 
-    fn notify_load_status_changed(&self, _webview: WebView, _status: LoadStatus) {
+    fn notify_load_status_changed(&self, webview: WebView, status: LoadStatus) {
+        if status == LoadStatus::Started {
+            self.blocked.borrow_mut().remove(&webview.id());
+        }
         (self.request_redraw)();
+    }
+
+    /// Cancels subresources the filter blocks. Returning without intercepting
+    /// lets the load go ahead.
+    fn load_web_resource(&self, webview: WebView, load: WebResourceLoad) {
+        let request = load.request();
+        let url = request.url.as_url();
+        let Some(kind) = filter::kind_of(request.destination.as_str(), url) else {
+            return;
+        };
+        // The page shown, for first/third-party rules; the referrer may be
+        // trimmed by referrer policy, so it is only a fallback.
+        let page_url = webview.url();
+        let page_url = page_url
+            .as_ref()
+            .or_else(|| request.referrer_url.as_ref().map(|url| url.as_url()));
+        let decision = self.filter.check(&ResourceRequest {
+            url,
+            page_url,
+            kind,
+        });
+        if decision == FilterDecision::Block {
+            let response = WebResourceResponse::new(url.clone());
+            load.intercept(response).cancel();
+            *self.blocked.borrow_mut().entry(webview.id()).or_default() += 1;
+            (self.request_redraw)();
+        }
     }
 
     fn notify_history_changed(&self, _webview: WebView, _entries: Vec<Url>, _current: usize) {

@@ -7,6 +7,8 @@
 # Usage: scripts/compare-memory.sh <ref-a> <ref-b> [runs]
 #   runs                 runs per ref (default 3)
 #   VB_DURATION=seconds  sampling time per run (default 90)
+#   VB_SITES=file        sites to open, one per line (default: 8 mostly
+#                        ad-free sites below; scripts/sites/ has presets)
 #
 # Each ref is built in a temporary git worktree, so the working tree is left
 # alone; Servo is reused from target/, only the vb-* crates recompile.
@@ -22,7 +24,7 @@ fi
 
 readonly REF_A=$1 REF_B=$2 RUNS=${3:-3}
 readonly DURATION=${VB_DURATION:-90} INTERVAL=5
-readonly SITES=(
+DEFAULT_SITES=(
   https://servo.org
   https://en.wikipedia.org/wiki/Web_browser
   https://www.rust-lang.org
@@ -32,6 +34,18 @@ readonly SITES=(
   https://archlinux.org
   https://docs.rs/servo/0.9.0/servo/
 )
+
+# Sites from $VB_SITES, skipping blank lines and # comments.
+if [[ -n ${VB_SITES:-} ]]; then
+  mapfile -t SITES < <(grep -Ev '^[[:space:]]*(#|$)' "$VB_SITES")
+  if [[ ${#SITES[@]} -eq 0 ]]; then
+    echo "error: no sites in $VB_SITES" >&2
+    exit 2
+  fi
+else
+  SITES=("${DEFAULT_SITES[@]}")
+fi
+readonly SITES
 
 repo=$(git rev-parse --show-toplevel)
 work=$(mktemp -d)
@@ -94,6 +108,7 @@ measure() {
 
 mkdir -p "$repo/target"
 echo "ref,run,seconds,rss_kb,pss_kb" > "$csv"
+echo "==> ${#SITES[@]} sites${VB_SITES:+ from $VB_SITES}"
 build "$REF_A" a
 build "$REF_B" b
 for (( run = 1; run <= RUNS; run++ )); do
