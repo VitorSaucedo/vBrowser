@@ -1,6 +1,7 @@
 //! Native UI: the single top bar drawn with egui, with the page composited below it.
 
 mod address;
+mod badge;
 mod brand;
 mod icons;
 pub(crate) mod omnibox;

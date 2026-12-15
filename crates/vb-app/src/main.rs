@@ -6,6 +6,7 @@ mod i18n;
 mod input;
 mod pages;
 mod running;
+mod shield;
 mod shortcuts;
 mod tabs;
 mod ui;

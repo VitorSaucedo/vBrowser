@@ -23,10 +23,12 @@ pub(crate) enum Text {
     GreetingMorning,
     GreetingAfternoon,
     GreetingEvening,
+    BlockedOne,
+    BlockedMany,
 }
 
 impl Text {
-    const ALL: [Self; 13] = [
+    const ALL: [Self; 15] = [
         Self::Back,
         Self::Forward,
         Self::Reload,
@@ -40,6 +42,8 @@ impl Text {
         Self::GreetingMorning,
         Self::GreetingAfternoon,
         Self::GreetingEvening,
+        Self::BlockedOne,
+        Self::BlockedMany,
     ];
 
     fn key(self) -> &'static str {
@@ -57,6 +61,8 @@ impl Text {
             Self::GreetingMorning => "greeting_morning",
             Self::GreetingAfternoon => "greeting_afternoon",
             Self::GreetingEvening => "greeting_evening",
+            Self::BlockedOne => "blocked_one",
+            Self::BlockedMany => "blocked_many",
         }
     }
 
@@ -124,7 +130,8 @@ mod tests {
     const COMPLETE: &str = "back = B\nforward = F\nreload = R\naddress_hint = A\nloading = L\n\
                             new_tab = N\nclose_tab = C\nuntitled = U\nsearch = S\n\
                             search_hint = H\ngreeting_morning = M\n\
-                            greeting_afternoon = T\ngreeting_evening = E\n";
+                            greeting_afternoon = T\ngreeting_evening = E\n\
+                            blocked_one = O\nblocked_many = M\n";
 
     #[test]
     fn shipped_pt_br_is_complete() {

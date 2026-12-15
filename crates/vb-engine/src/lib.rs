@@ -5,6 +5,7 @@
 
 mod engine;
 mod error;
+mod filter;
 mod input;
 mod internal;
 mod page;
@@ -15,6 +16,7 @@ mod waker;
 
 pub use engine::Engine;
 pub use error::EngineError;
+pub use filter::{AllowAll, FilterDecision, RequestFilter, ResourceKind, ResourceRequest};
 pub use input::{
     ButtonState, EngineInput, KeyInput, PointerButton, ScrollDelta, ViewportPoint, keyboard,
 };

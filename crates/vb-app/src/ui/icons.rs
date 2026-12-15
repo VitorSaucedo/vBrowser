@@ -21,6 +21,7 @@ pub(super) enum Icon {
     Reload,
     NewTab,
     Close,
+    Shield,
 }
 
 /// Paints `icon` centered on `center`, `size` logical pixels wide.
@@ -40,6 +41,7 @@ fn polylines(icon: Icon, center: Pos2, size: f32) -> Vec<Vec<Pos2>> {
         Icon::Reload => reload(),
         Icon::NewTab => plus(),
         Icon::Close => cross(),
+        Icon::Shield => shield(),
     };
     design
         .into_iter()
@@ -69,6 +71,21 @@ fn cross() -> Vec<Vec<Vec2>> {
         vec![vec2(-5.0, -5.0), vec2(5.0, 5.0)],
         vec![vec2(-5.0, 5.0), vec2(5.0, -5.0)],
     ]
+}
+
+/// A closed shield outline, pointed at the bottom.
+fn shield() -> Vec<Vec<Vec2>> {
+    vec![vec![
+        vec2(0.0, -6.5),
+        vec2(5.5, -4.5),
+        vec2(5.5, 0.0),
+        vec2(4.0, 3.5),
+        vec2(0.0, 6.5),
+        vec2(-4.0, 3.5),
+        vec2(-5.5, 0.0),
+        vec2(-5.5, -4.5),
+        vec2(0.0, -6.5),
+    ]]
 }
 
 /// A clockwise arc with an arrowhead at its upper-right end.
@@ -176,12 +193,13 @@ pub(super) fn button(
 mod tests {
     use super::*;
 
-    const ALL: [Icon; 5] = [
+    const ALL: [Icon; 6] = [
         Icon::Back,
         Icon::Forward,
         Icon::Reload,
         Icon::NewTab,
         Icon::Close,
+        Icon::Shield,
     ];
 
     #[test]
@@ -196,6 +214,13 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn shield_outline_is_closed() {
+        let lines = polylines(Icon::Shield, Pos2::ZERO, 16.0);
+        let outline = &lines[0];
+        assert_eq!(outline.first(), outline.last());
     }
 
     #[test]

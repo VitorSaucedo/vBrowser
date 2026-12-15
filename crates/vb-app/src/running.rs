@@ -7,6 +7,7 @@ use anyhow::Context as _;
 use vb_engine::{
     Engine, EngineEvent, EngineWaker, PageState, ScaleFactor, SurfaceSize, WebAddress,
 };
+use vb_shield::Shield;
 use vb_tabs::{SuspensionPolicy, TabId};
 use winit::dpi::PhysicalSize;
 use winit::event::WindowEvent;
@@ -16,6 +17,7 @@ use winit::window::{Window, WindowId};
 use crate::i18n::Strings;
 use crate::input::InputTranslator;
 use crate::pages::{self, BundledPages};
+use crate::shield::ShieldFilter;
 use crate::shortcuts::{self, Command};
 use crate::tabs::BrowserTabs;
 use crate::ui::{Action, Chrome, Ui};
@@ -73,6 +75,7 @@ impl Running {
             ScaleFactor::new(window.scale_factor())?,
             waker,
             internal_pages,
+            load_shield(),
             move || redraw_target.request_redraw(),
         )
         .context("could not start the engine")?;
@@ -320,6 +323,15 @@ impl Drop for Running {
             Err(error) => tracing::warn!(%error, "could not free UI resources"),
         }
     }
+}
+
+/// The ad and tracker blocker with the bundled lists, timing the parse
+/// because it runs on every startup.
+fn load_shield() -> ShieldFilter {
+    let started = Instant::now();
+    let shield = Shield::bundled();
+    tracing::info!(elapsed = ?started.elapsed(), "filter lists loaded");
+    ShieldFilter::new(shield)
 }
 
 fn surface_size(size: PhysicalSize<u32>) -> SurfaceSize {
