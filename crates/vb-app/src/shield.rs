@@ -1,20 +1,33 @@
 //! Connects the ad and tracker blocker (`vb-shield`) to the engine's request
-//! filter hook (ARQ-03).
+//! filter (ARQ-03) and element hiding hooks.
 
-use vb_engine::{FilterDecision, RequestFilter, ResourceKind, ResourceRequest};
+use vb_engine::{
+    ElementHider, FilterDecision, PageClasses, RequestFilter, ResourceKind, ResourceRequest, Url,
+};
 use vb_shield::{Decision, Shield};
 
-/// The engine's request filter, backed by a [`Shield`].
+/// The engine's request filter and element hider, backed by a [`Shield`].
 #[derive(Debug)]
-pub(crate) struct ShieldFilter(Shield);
+pub(crate) struct ShieldBlocker(Shield);
 
-impl ShieldFilter {
+impl ShieldBlocker {
     pub(crate) fn new(shield: Shield) -> Self {
         Self(shield)
     }
 }
 
-impl RequestFilter for ShieldFilter {
+impl ElementHider for ShieldBlocker {
+    fn page_selectors(&self, page_url: &Url) -> Vec<String> {
+        self.0.page_selectors(page_url.as_str())
+    }
+
+    fn class_id_selectors(&self, page_url: &Url, found: &PageClasses) -> Vec<String> {
+        self.0
+            .class_id_selectors(page_url.as_str(), &found.classes, &found.ids)
+    }
+}
+
+impl RequestFilter for ShieldBlocker {
     fn check(&self, request: &ResourceRequest<'_>) -> FilterDecision {
         let page_url = request.page_url.map_or("", |url| url.as_str());
         match self
@@ -46,12 +59,10 @@ fn kind(kind: ResourceKind) -> vb_shield::ResourceKind {
 
 #[cfg(test)]
 mod tests {
-    use url::Url;
-
     use super::*;
 
     fn check(
-        filter: &ShieldFilter,
+        filter: &ShieldBlocker,
         url: &str,
         page: Option<&str>,
         kind: ResourceKind,
@@ -66,8 +77,20 @@ mod tests {
     }
 
     #[test]
+    fn hides_what_the_shield_hides() {
+        let blocker = ShieldBlocker::new(Shield::from_lists(&["news.example##.promo\n##.ad-box"]));
+        let page = Url::parse("https://news.example/a").unwrap();
+        assert_eq!(blocker.page_selectors(&page), [".promo"]);
+        let found = PageClasses {
+            classes: vec!["ad-box".to_owned()],
+            ids: Vec::new(),
+        };
+        assert_eq!(blocker.class_id_selectors(&page, &found), [".ad-box"]);
+    }
+
+    #[test]
     fn blocks_what_the_shield_blocks() {
-        let filter = ShieldFilter::new(Shield::from_lists(&["||ads.example^$script"]));
+        let filter = ShieldBlocker::new(Shield::from_lists(&["||ads.example^$script"]));
         let page = Some("https://news.example/");
         let ad = "https://ads.example/a.js";
         assert_eq!(
@@ -82,7 +105,7 @@ mod tests {
 
     #[test]
     fn third_party_rules_need_the_page() {
-        let filter = ShieldFilter::new(Shield::from_lists(&["||t.example^$third-party"]));
+        let filter = ShieldBlocker::new(Shield::from_lists(&["||t.example^$third-party"]));
         let url = "https://t.example/p";
         let own = Some("https://t.example/");
         assert_eq!(
@@ -111,7 +134,7 @@ mod tests {
             (ResourceKind::Other, "other"),
         ] {
             let filter =
-                ShieldFilter::new(Shield::from_lists(&[&format!("||k.example^${option}")]));
+                ShieldBlocker::new(Shield::from_lists(&[&format!("||k.example^${option}")]));
             let decision = check(
                 &filter,
                 "https://k.example/x",

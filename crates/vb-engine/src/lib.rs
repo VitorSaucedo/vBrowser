@@ -3,6 +3,7 @@
 //! Every other crate uses the types exported here instead of Servo's own, so a
 //! Servo API change only touches this crate (ARQ-01).
 
+mod cosmetic;
 mod engine;
 mod error;
 mod filter;
@@ -14,6 +15,7 @@ mod rendering;
 mod types;
 mod waker;
 
+pub use cosmetic::{ElementHider, PageClasses};
 pub use engine::Engine;
 pub use error::EngineError;
 pub use filter::{AllowAll, FilterDecision, RequestFilter, ResourceKind, ResourceRequest};
@@ -24,4 +26,6 @@ pub use internal::{INTERNAL_SCHEME, InternalPages, InternalResource};
 pub use page::{EngineEvent, LoadState, PageId, PageState, SuspendedPage};
 pub use rendering::{PageCompositor, PageRect};
 pub use types::{ScaleFactor, SearchEngine, SurfaceSize, WebAddress};
+/// The address type used by [`ResourceRequest`] and [`ElementHider`].
+pub use url::Url;
 pub use waker::EngineWaker;

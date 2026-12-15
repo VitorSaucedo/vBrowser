@@ -17,7 +17,7 @@ use winit::window::{Window, WindowId};
 use crate::i18n::Strings;
 use crate::input::InputTranslator;
 use crate::pages::{self, BundledPages};
-use crate::shield::ShieldFilter;
+use crate::shield::ShieldBlocker;
 use crate::shortcuts::{self, Command};
 use crate::tabs::BrowserTabs;
 use crate::ui::{Action, Chrome, Ui};
@@ -330,10 +330,10 @@ impl Drop for Running {
 
 /// The ad and tracker blocker with the bundled lists, and how long loading
 /// took, since it runs on every startup.
-fn load_shield() -> anyhow::Result<(ShieldFilter, Duration)> {
+fn load_shield() -> anyhow::Result<(ShieldBlocker, Duration)> {
     let started = Instant::now();
     let shield = Shield::bundled().context("could not start ad and tracker blocking")?;
-    Ok((ShieldFilter::new(shield), started.elapsed()))
+    Ok((ShieldBlocker::new(shield), started.elapsed()))
 }
 
 fn surface_size(size: PhysicalSize<u32>) -> SurfaceSize {
