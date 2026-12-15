@@ -2,7 +2,8 @@
 
 use egui::text::{LayoutJob, TextWrapping};
 use egui::{CornerRadius, FontId, Rect, Sense, Stroke, StrokeKind, Vec2, pos2, vec2};
-use vb_engine::{PageId, PageState};
+use vb_engine::PageState;
+use vb_tabs::TabId;
 use vb_theme::{LIGHT, METRICS, TYPOGRAPHY};
 
 use super::icons::{self, ButtonSize, Icon};
@@ -72,7 +73,7 @@ pub(super) fn chip(
         rect.center().y,
     );
     let close_rect = Rect::from_center_size(close_center, Vec2::splat(ButtonSize::SMALL.side));
-    let close = ui.interact(close_rect, close_id(tab.page), Sense::click());
+    let close = ui.interact(close_rect, close_id(tab.tab), Sense::click());
     let hovered = response.hovered() || close.hovered();
 
     let painter = ui.painter();
@@ -122,16 +123,16 @@ pub(super) fn chip(
     }
 
     if close.clicked() || response.middle_clicked() {
-        actions.push(Action::CloseTab(tab.page));
+        actions.push(Action::CloseTab(tab.tab));
     } else if response.clicked() {
-        actions.push(Action::ActivateTab(tab.page));
+        actions.push(Action::ActivateTab(tab.tab));
     }
     close.on_hover_text(strings.get(Text::CloseTab));
     response.on_hover_text(text);
 }
 
-fn close_id(page: PageId) -> egui::Id {
-    egui::Id::new(("close_tab", page))
+fn close_id(tab: TabId) -> egui::Id {
+    egui::Id::new(("close_tab", tab))
 }
 
 #[cfg(test)]

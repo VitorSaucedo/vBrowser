@@ -1,12 +1,13 @@
 //! Everything that exists while the browser window is open: engine, UI and tabs.
 
 use std::rc::Rc;
+use std::time::Instant;
 
 use anyhow::Context as _;
 use vb_engine::{
-    Engine, EngineEvent, EngineWaker, PageId, PageState, ScaleFactor, SurfaceSize, WebAddress,
+    Engine, EngineEvent, EngineWaker, PageState, ScaleFactor, SurfaceSize, WebAddress,
 };
-use vb_tabs::TabStrip;
+use vb_tabs::{SuspensionPolicy, TabId};
 use winit::dpi::PhysicalSize;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
@@ -16,7 +17,8 @@ use crate::i18n::Strings;
 use crate::input::InputTranslator;
 use crate::pages::{self, BundledPages};
 use crate::shortcuts::{self, Command};
-use crate::ui::{Action, Chrome, TabInfo, Ui};
+use crate::tabs::BrowserTabs;
+use crate::ui::{Action, Chrome, Ui};
 use crate::{EngineWake, SEARCH};
 
 /// Product name shown in the window title.
@@ -31,7 +33,7 @@ pub(crate) struct Running {
     engine: Engine,
     window: Rc<Window>,
     input: InputTranslator,
-    tabs: TabStrip<PageId>,
+    tabs: BrowserTabs,
     start_page: WebAddress,
     /// Page title currently shown in the window title, to avoid redundant updates.
     shown_title: Option<String>,
@@ -40,10 +42,12 @@ pub(crate) struct Running {
 }
 
 impl Running {
-    /// Opens the window, starts the engine and loads the start page in a first tab.
+    /// Opens the window and starts the engine, with one tab per `startup`
+    /// address, or a new tab page when there is none. The first tab is active.
     pub(crate) fn start(
         event_loop: &ActiveEventLoop,
         proxy: EventLoopProxy<EngineWake>,
+        startup: Vec<WebAddress>,
     ) -> anyhow::Result<Self> {
         let strings = Strings::load()?;
         let start_page = WebAddress::parse(pages::NEW_TAB).context("invalid start page")?;
@@ -81,12 +85,21 @@ impl Running {
             engine,
             window,
             input: InputTranslator::default(),
-            tabs: TabStrip::new(),
+            tabs: BrowserTabs::new(SuspensionPolicy::DEFAULT),
             start_page,
             shown_title: None,
             exit_requested: false,
         };
-        running.open_tab();
+        if startup.is_empty() {
+            running.open_tab();
+        }
+        for address in startup {
+            running.open_tab_at(address);
+        }
+        let first = running.tabs.first();
+        if let Some(first) = first {
+            running.activate_tab(first);
+        }
         Ok(running)
     }
 
@@ -98,6 +111,16 @@ impl Running {
     /// Lets Servo process pending work.
     pub(crate) fn spin(&self) {
         self.engine.spin();
+    }
+
+    /// Suspends idle tabs and returns when to check again (`None`: no tab
+    /// could become idle). Call whenever the event loop is about to sleep.
+    pub(crate) fn suspend_idle_tabs(&mut self) -> Option<Instant> {
+        let now = Instant::now();
+        if self.tabs.suspend_idle(&mut self.engine, now) {
+            self.window.request_redraw();
+        }
+        self.tabs.next_deadline(now)
     }
 
     /// Whether the window should close (its last tab was closed).
@@ -163,14 +186,7 @@ impl Running {
         }
         self.engine.paint_page()?;
 
-        let tabs: Vec<TabInfo> = self
-            .tabs
-            .iter()
-            .map(|page| TabInfo {
-                page,
-                state: self.engine.page_state(page),
-            })
-            .collect();
+        let tabs = self.tabs.infos(&self.engine);
         let chrome = Chrome {
             tabs: &tabs,
             active: self.tabs.active(),
@@ -184,7 +200,7 @@ impl Running {
         self.input.set_page_top(frame.page_area.top);
         let active_state = chrome
             .active
-            .and_then(|active| tabs.iter().find(|tab| tab.page == active))
+            .and_then(|active| tabs.iter().find(|tab| tab.tab == active))
             .and_then(|tab| tab.state.as_ref());
         self.update_title(active_state);
         for action in frame.actions {
@@ -204,10 +220,17 @@ impl Running {
         for event in self.engine.take_events() {
             match event {
                 EngineEvent::PageOpened { page, opener } => {
-                    self.tabs.insert_opened_from(page, opener);
-                    self.activate_tab(page);
+                    self.tabs
+                        .adopt(&mut self.engine, page, opener, Instant::now());
                 }
-                EngineEvent::PageClosed(page) => self.close_tab(page),
+                EngineEvent::PageClosed(page) => {
+                    if let Some(tab) = self.tabs.tab_of(page) {
+                        self.close_tab(tab);
+                    }
+                }
+                EngineEvent::MediaPlayback { page, playing } => {
+                    self.tabs.set_playing(page, playing);
+                }
             }
         }
     }
@@ -241,16 +264,19 @@ impl Running {
             Action::Forward => self.engine.go_forward(),
             Action::Reload => self.engine.reload(),
             Action::NewTab => self.new_tab(),
-            Action::CloseTab(page) => self.close_tab(page),
-            Action::ActivateTab(page) => self.activate_tab(page),
+            Action::CloseTab(tab) => self.close_tab(tab),
+            Action::ActivateTab(tab) => self.activate_tab(tab),
         }
     }
 
     /// Opens the start page in a new tab at the end and makes it active.
     fn open_tab(&mut self) {
-        let page = self.engine.open_page(self.start_page.clone());
-        self.tabs.push(page);
-        self.activate_tab(page);
+        self.open_tab_at(self.start_page.clone());
+    }
+
+    /// Opens `address` in a new tab at the end and makes it active.
+    fn open_tab_at(&mut self, address: WebAddress) {
+        self.tabs.open(&mut self.engine, address, Instant::now());
     }
 
     /// A tab opened by the user, ready for typing an address.
@@ -259,20 +285,15 @@ impl Running {
         self.ui.focus_address();
     }
 
-    fn activate_tab(&mut self, page: PageId) {
-        if self.tabs.activate(page) {
-            self.engine.activate_page(page);
-        }
+    fn activate_tab(&mut self, tab: TabId) {
+        self.tabs.activate(&mut self.engine, tab, Instant::now());
     }
 
-    /// Closes `page`; closing the last tab closes the window.
-    fn close_tab(&mut self, page: PageId) {
-        let next = self.tabs.remove(page);
-        self.engine.close_page(page);
+    /// Closes `tab`; closing the last tab closes the window.
+    fn close_tab(&mut self, tab: TabId) {
+        self.tabs.close(&mut self.engine, tab, Instant::now());
         if self.tabs.is_empty() {
             self.exit_requested = true;
-        } else if let Some(next) = next {
-            self.engine.activate_page(next);
         }
         self.window.request_redraw();
     }

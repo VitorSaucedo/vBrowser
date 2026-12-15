@@ -1,6 +1,9 @@
 //! Page identity, page events and a snapshot of what a page shows, for the UI.
 
+use std::fmt;
+
 use servo::{LoadStatus, WebView, WebViewId};
+use url::Url;
 
 /// Identifies one open page (one tab's web view). Cheap to copy and compare.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -19,6 +22,43 @@ pub enum EngineEvent {
     },
     /// A page closed itself (`window.close()`). Call [`crate::Engine::close_page`].
     PageClosed(PageId),
+    /// A page started or stopped playing media (`<audio>`, `<video>`).
+    MediaPlayback {
+        /// The page.
+        page: PageId,
+        /// Whether media is playing now.
+        playing: bool,
+    },
+}
+
+/// What is kept of a page whose web view was closed to save memory: enough to
+/// reload it and to label its tab. History, scroll position and form input are lost.
+#[derive(Clone, PartialEq, Eq)]
+pub struct SuspendedPage {
+    pub(crate) url: Url,
+    pub(crate) title: Option<String>,
+}
+
+impl SuspendedPage {
+    /// What the tab shows while suspended: the last address and title.
+    pub fn state(&self) -> PageState {
+        PageState {
+            url: Some(self.url.to_string()),
+            title: self.title.clone(),
+            load: LoadState::Loaded,
+            can_go_back: false,
+            can_go_forward: false,
+        }
+    }
+}
+
+// Only the host is shown so full URLs never end up in logs by accident (RUST-06).
+impl fmt::Debug for SuspendedPage {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SuspendedPage")
+            .field("host", &self.url.host_str().unwrap_or(""))
+            .finish_non_exhaustive()
+    }
 }
 
 /// Whether the page is still loading.
@@ -69,6 +109,30 @@ impl PageState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn suspended_page_keeps_address_and_title_only() {
+        let page = SuspendedPage {
+            url: Url::parse("https://servo.org/a").unwrap(),
+            title: Some("Servo".to_owned()),
+        };
+        let state = page.state();
+        assert_eq!(state.url.as_deref(), Some("https://servo.org/a"));
+        assert_eq!(state.title.as_deref(), Some("Servo"));
+        assert_eq!(state.load, LoadState::Loaded);
+        assert!(!state.can_go_back && !state.can_go_forward);
+    }
+
+    #[test]
+    fn suspended_page_debug_hides_the_path() {
+        let page = SuspendedPage {
+            url: Url::parse("https://servo.org/secret?q=1").unwrap(),
+            title: None,
+        };
+        let debug = format!("{page:?}");
+        assert!(debug.contains("servo.org"));
+        assert!(!debug.contains("secret"));
+    }
 
     #[test]
     fn load_status_maps() {

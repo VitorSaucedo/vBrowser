@@ -6,7 +6,8 @@ use egui::{
     Align, CornerRadius, FontId, Frame, Id, Key, Layout, Margin, Response, Spinner, Stroke,
     TextBuffer, TextEdit,
 };
-use vb_engine::{LoadState, PageId, PageState};
+use vb_engine::{LoadState, PageState};
+use vb_tabs::TabId;
 use vb_theme::{LIGHT, METRICS, TYPOGRAPHY};
 
 use super::icons::{self, ButtonSize, Icon};
@@ -28,8 +29,8 @@ pub(super) struct AddressField {
     text: String,
     /// The user is editing, so page URL changes must not overwrite the text.
     editing: bool,
-    /// The page the field showed last frame, to notice tab switches.
-    page: Option<PageId>,
+    /// The tab the field showed last frame, to notice tab switches.
+    tab: Option<TabId>,
     /// Focus the field on the next frame (Ctrl+L, new tab).
     focus_requested: bool,
 }
@@ -45,19 +46,19 @@ impl AddressField {
         self.editing = false;
     }
 
-    /// Draws the pill for `page`, `width` logical pixels wide.
+    /// Draws the pill for `tab`, `width` logical pixels wide.
     pub(super) fn show(
         &mut self,
         ui: &mut egui::Ui,
         width: f32,
-        page: PageId,
+        tab: TabId,
         state: Option<&PageState>,
         strings: &Strings,
         actions: &mut Vec<Action>,
     ) -> Response {
-        let switched = self.page != Some(page);
+        let switched = self.tab != Some(tab);
         if switched {
-            self.page = Some(page);
+            self.tab = Some(tab);
             self.editing = false;
         }
         if !self.editing {
@@ -96,7 +97,7 @@ impl AddressField {
                     }
                     let close = strings.get(Text::CloseTab);
                     if icons::button(ui, Icon::Close, true, close, ButtonSize::SMALL).clicked() {
-                        actions.push(Action::CloseTab(page));
+                        actions.push(Action::CloseTab(tab));
                     }
                 });
             })
