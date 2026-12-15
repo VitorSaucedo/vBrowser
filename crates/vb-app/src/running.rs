@@ -12,14 +12,12 @@ use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
 use winit::window::{Window, WindowId};
 
-use crate::EngineWake;
 use crate::i18n::Strings;
 use crate::input::InputTranslator;
+use crate::pages::{self, BundledPages};
 use crate::shortcuts::{self, Command};
 use crate::ui::{Action, Chrome, TabInfo, Ui};
-
-/// Page opened at startup and in new tabs, until there is a new tab page.
-const START_PAGE: &str = "https://google.com";
+use crate::{EngineWake, SEARCH};
 
 /// Product name shown in the window title.
 const APP_NAME: &str = "Vbrowser";
@@ -48,7 +46,9 @@ impl Running {
         proxy: EventLoopProxy<EngineWake>,
     ) -> anyhow::Result<Self> {
         let strings = Strings::load()?;
-        let start_page = WebAddress::parse(START_PAGE).context("invalid start page")?;
+        let start_page = WebAddress::parse(pages::NEW_TAB).context("invalid start page")?;
+        let internal_pages =
+            BundledPages::new(&strings, SEARCH).context("invalid internal page")?;
         let attributes = Window::default_attributes().with_title(APP_NAME);
         let window = Rc::new(
             event_loop
@@ -68,6 +68,7 @@ impl Running {
             surface_size(window.inner_size()),
             ScaleFactor::new(window.scale_factor())?,
             waker,
+            internal_pages,
             move || redraw_target.request_redraw(),
         )
         .context("could not start the engine")?;

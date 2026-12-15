@@ -6,16 +6,14 @@ use egui::{
     Align, CornerRadius, FontId, Frame, Id, Key, Layout, Margin, Response, Spinner, Stroke,
     TextBuffer, TextEdit,
 };
-use vb_engine::{LoadState, PageId, PageState, SearchEngine};
+use vb_engine::{LoadState, PageId, PageState};
 use vb_theme::{LIGHT, METRICS, TYPOGRAPHY};
 
 use super::icons::{self, ButtonSize, Icon};
 use super::style::{LINE_WIDTH, color};
 use super::{Action, omnibox};
 use crate::i18n::{Strings, Text};
-
-/// The search used for address field text that is not an address (`busca_padrao`).
-const SEARCH: SearchEngine = SearchEngine::Google;
+use crate::{SEARCH, pages};
 
 /// Space between the close button and the pill's right edge.
 const END_PADDING: i8 = 4;
@@ -65,6 +63,8 @@ impl AddressField {
         if !self.editing {
             self.text = state
                 .and_then(|state| state.url.clone())
+                // The new tab page shows an empty field ready for typing.
+                .filter(|url| !pages::is_new_tab(url))
                 .unwrap_or_default();
         }
         let loading = state.is_some_and(|state| state.load == LoadState::Loading);

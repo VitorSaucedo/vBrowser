@@ -1,0 +1,78 @@
+/* New tab page. Colors and fonts come from vbrowser://shared/theme.css (WEB-02). */
+
+.start {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  padding: 18vh 24px 0;
+  box-sizing: border-box;
+}
+
+.brand {
+  width: 64px;
+  height: 64px;
+}
+
+.brand circle {
+  fill: var(--vb-accent);
+}
+
+.brand polyline {
+  fill: none;
+  stroke: var(--vb-on-accent);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#greeting {
+  margin: 24px 0 32px;
+  font-family: var(--vb-font-display);
+  font-weight: 500;
+  font-size: 32px;
+}
+
+.search {
+  display: flex;
+  width: 100%;
+  max-width: 560px;
+  gap: var(--vb-spacing);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--vb-border);
+  border-radius: 22px;
+  background: var(--vb-surface);
+  color: var(--vb-text);
+  font: inherit;
+}
+
+.search input::placeholder {
+  color: var(--vb-text-muted);
+}
+
+.search input:focus {
+  outline: none;
+  border-color: var(--vb-accent);
+}
+
+.search button {
+  height: 44px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 22px;
+  background: var(--vb-accent-strong);
+  color: var(--vb-on-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.search button:focus {
+  outline: 2px solid var(--vb-accent);
+  outline-offset: 2px;
+}

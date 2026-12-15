@@ -9,3 +9,10 @@ loading = Carregando…
 new_tab = Nova aba
 close_tab = Fechar aba
 untitled = Sem título
+
+# Página de nova aba (vbrowser://newtab)
+search = Pesquisar
+search_hint = Pesquisar no Google
+greeting_morning = Bom dia
+greeting_afternoon = Boa tarde
+greeting_evening = Boa noite

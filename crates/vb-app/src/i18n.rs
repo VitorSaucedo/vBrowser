@@ -18,10 +18,15 @@ pub(crate) enum Text {
     NewTab,
     CloseTab,
     Untitled,
+    Search,
+    SearchHint,
+    GreetingMorning,
+    GreetingAfternoon,
+    GreetingEvening,
 }
 
 impl Text {
-    const ALL: [Self; 8] = [
+    const ALL: [Self; 13] = [
         Self::Back,
         Self::Forward,
         Self::Reload,
@@ -30,6 +35,11 @@ impl Text {
         Self::NewTab,
         Self::CloseTab,
         Self::Untitled,
+        Self::Search,
+        Self::SearchHint,
+        Self::GreetingMorning,
+        Self::GreetingAfternoon,
+        Self::GreetingEvening,
     ];
 
     fn key(self) -> &'static str {
@@ -42,6 +52,11 @@ impl Text {
             Self::NewTab => "new_tab",
             Self::CloseTab => "close_tab",
             Self::Untitled => "untitled",
+            Self::Search => "search",
+            Self::SearchHint => "search_hint",
+            Self::GreetingMorning => "greeting_morning",
+            Self::GreetingAfternoon => "greeting_afternoon",
+            Self::GreetingEvening => "greeting_evening",
         }
     }
 
@@ -90,6 +105,11 @@ impl Strings {
         Ok(Self(values))
     }
 
+    /// The text for a key as written in the strings file, for page templates.
+    pub(crate) fn lookup(&self, key: &str) -> Option<&str> {
+        Text::from_key(key).map(|text| self.get(text))
+    }
+
     /// The text for `id`.
     pub(crate) fn get(&self, id: Text) -> &str {
         // `parse` rejects files that miss any key, so every `Text` is present.
@@ -102,7 +122,9 @@ mod tests {
     use super::*;
 
     const COMPLETE: &str = "back = B\nforward = F\nreload = R\naddress_hint = A\nloading = L\n\
-                            new_tab = N\nclose_tab = C\nuntitled = U\n";
+                            new_tab = N\nclose_tab = C\nuntitled = U\nsearch = S\n\
+                            search_hint = H\ngreeting_morning = M\n\
+                            greeting_afternoon = T\ngreeting_evening = E\n";
 
     #[test]
     fn shipped_pt_br_is_complete() {

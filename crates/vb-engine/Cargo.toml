@@ -19,3 +19,4 @@ thiserror = { workspace = true }
 tracing = { workspace = true }
 url = { workspace = true }
 glow = { workspace = true }
+http = { workspace = true }

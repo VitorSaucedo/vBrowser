@@ -1,18 +1,24 @@
 //! Vbrowser desktop binary: window, event loop and native UI.
 
+mod fonts;
 mod i18n;
 mod input;
+mod pages;
 mod running;
 mod shortcuts;
 mod ui;
 
 use anyhow::Context as _;
+use vb_engine::SearchEngine;
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy};
 use winit::window::WindowId;
 
 use crate::running::Running;
+
+/// The search used for text that is not an address (`busca_padrao`).
+const SEARCH: SearchEngine = SearchEngine::Google;
 
 fn main() -> anyhow::Result<()> {
     let event_loop = EventLoop::<EngineWake>::with_user_event()

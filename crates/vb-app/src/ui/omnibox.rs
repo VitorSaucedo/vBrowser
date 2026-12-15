@@ -4,7 +4,7 @@ use vb_engine::{SearchEngine, WebAddress};
 
 /// Turns what the user typed into an address to open; `None` for blank input.
 ///
-/// Full `http(s)` URLs open as typed, host-like text gets a scheme, and
+/// Full `http(s)` URLs and `vbrowser://` pages open as typed, host-like text gets a scheme, and
 /// everything else (including other schemes such as `file:`) becomes a search.
 pub(crate) fn resolve(input: &str, search: SearchEngine) -> Option<WebAddress> {
     let input = input.trim();
@@ -44,6 +44,11 @@ mod tests {
 
     fn address(url: &str) -> WebAddress {
         WebAddress::parse(url).unwrap()
+    }
+
+    #[test]
+    fn internal_pages_open_as_typed() {
+        assert_eq!(resolved("vbrowser://newtab"), address("vbrowser://newtab"));
     }
 
     #[test]

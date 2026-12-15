@@ -6,6 +6,7 @@
 mod engine;
 mod error;
 mod input;
+mod internal;
 mod page;
 mod pages;
 mod rendering;
@@ -17,6 +18,7 @@ pub use error::EngineError;
 pub use input::{
     ButtonState, EngineInput, KeyInput, PointerButton, ScrollDelta, ViewportPoint, keyboard,
 };
+pub use internal::{INTERNAL_SCHEME, InternalPages, InternalResource};
 pub use page::{EngineEvent, LoadState, PageId, PageState};
 pub use rendering::{PageCompositor, PageRect};
 pub use types::{ScaleFactor, SearchEngine, SurfaceSize, WebAddress};
