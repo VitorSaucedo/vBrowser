@@ -12,7 +12,8 @@ use std::sync::Arc;
 
 use egui::{Frame, LayerId, Margin, PaintCallback, Panel, Stroke};
 use egui_glow::{CallbackFn, EguiGlow, EventResponse};
-use vb_engine::{PageCompositor, PageId, PageRect, PageState, SurfaceSize, WebAddress};
+use vb_engine::{PageCompositor, PageRect, PageState, SurfaceSize, WebAddress};
+use vb_tabs::TabId;
 use vb_theme::{LIGHT, METRICS};
 use winit::event::WindowEvent;
 use winit::event_loop::ActiveEventLoop;
@@ -33,14 +34,14 @@ pub(crate) enum Action {
     Forward,
     Reload,
     NewTab,
-    CloseTab(PageId),
-    ActivateTab(PageId),
+    CloseTab(TabId),
+    ActivateTab(TabId),
 }
 
 /// One tab as the UI shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct TabInfo {
-    pub(crate) page: PageId,
+    pub(crate) tab: TabId,
     /// `None` while the page has nothing to report yet.
     pub(crate) state: Option<PageState>,
 }
@@ -49,13 +50,13 @@ pub(crate) struct TabInfo {
 #[derive(Debug)]
 pub(crate) struct Chrome<'a> {
     pub(crate) tabs: &'a [TabInfo],
-    pub(crate) active: Option<PageId>,
+    pub(crate) active: Option<TabId>,
 }
 
 impl Chrome<'_> {
     fn active_tab(&self) -> Option<&TabInfo> {
         let active = self.active?;
-        self.tabs.iter().find(|tab| tab.page == active)
+        self.tabs.iter().find(|tab| tab.tab == active)
     }
 }
 

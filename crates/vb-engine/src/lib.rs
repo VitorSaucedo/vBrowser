@@ -19,7 +19,7 @@ pub use input::{
     ButtonState, EngineInput, KeyInput, PointerButton, ScrollDelta, ViewportPoint, keyboard,
 };
 pub use internal::{INTERNAL_SCHEME, InternalPages, InternalResource};
-pub use page::{EngineEvent, LoadState, PageId, PageState};
+pub use page::{EngineEvent, LoadState, PageId, PageState, SuspendedPage};
 pub use rendering::{PageCompositor, PageRect};
 pub use types::{ScaleFactor, SearchEngine, SurfaceSize, WebAddress};
 pub use waker::EngineWaker;

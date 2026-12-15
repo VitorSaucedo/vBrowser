@@ -6,7 +6,8 @@ use std::rc::Rc;
 
 use euclid::Scale;
 use servo::{
-    CreateNewWebViewRequest, LoadStatus, RenderingContext, WebView, WebViewDelegate, WebViewId,
+    CreateNewWebViewRequest, LoadStatus, MediaSessionEvent, MediaSessionPlaybackState,
+    RenderingContext, WebView, WebViewDelegate, WebViewId,
 };
 use url::Url;
 
@@ -128,5 +129,15 @@ impl WebViewDelegate for Pages {
     /// The page closed itself (`window.close()`); the app decides what to show next.
     fn notify_closed(&self, webview: WebView) {
         self.report(EngineEvent::PageClosed(PageId(webview.id())));
+    }
+
+    /// Playback changes keep pages that play media from being suspended.
+    fn notify_media_session_event(&self, webview: WebView, event: MediaSessionEvent) {
+        if let MediaSessionEvent::PlaybackStateChange(state) = event {
+            self.report(EngineEvent::MediaPlayback {
+                page: PageId(webview.id()),
+                playing: matches!(state, MediaSessionPlaybackState::Playing),
+            });
+        }
     }
 }

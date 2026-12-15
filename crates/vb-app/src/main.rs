@@ -6,13 +6,14 @@ mod input;
 mod pages;
 mod running;
 mod shortcuts;
+mod tabs;
 mod ui;
 
 use anyhow::Context as _;
 use vb_engine::SearchEngine;
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;
-use winit::event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::window::WindowId;
 
 use crate::running::Running;
@@ -105,5 +106,18 @@ impl ApplicationHandler<EngineWake> for App {
         if running.wants_exit() {
             event_loop.exit();
         }
+    }
+
+    /// Before sleeping, suspends idle tabs and wakes up again only when the
+    /// next tab becomes idle, so there is no polling timer.
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        let AppState::Running(running) = &mut self.state else {
+            return;
+        };
+        let control_flow = match running.suspend_idle_tabs() {
+            Some(deadline) => ControlFlow::WaitUntil(deadline),
+            None => ControlFlow::Wait,
+        };
+        event_loop.set_control_flow(control_flow);
     }
 }

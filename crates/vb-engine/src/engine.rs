@@ -6,13 +6,14 @@ use std::sync::Arc;
 use euclid::Scale;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use servo::{Servo, ServoBuilder, WebView, WebViewBuilder, WebViewDelegate};
+use url::Url;
 
 use crate::internal;
 use crate::pages::Pages;
 use crate::rendering::Surfaces;
 use crate::{
     EngineError, EngineEvent, EngineInput, EngineWaker, InternalPages, PageCompositor, PageId,
-    PageState, ScaleFactor, SurfaceSize, WebAddress,
+    PageState, ScaleFactor, SurfaceSize, SuspendedPage, WebAddress,
 };
 
 /// The browser engine attached to one native window, with any number of pages
@@ -68,9 +69,34 @@ impl Engine {
 
     /// Opens `address` in a new, hidden page. Call [`Engine::activate_page`] to show it.
     pub fn open_page(&mut self, address: WebAddress) -> PageId {
+        self.open_url(address.into_url())
+    }
+
+    /// Closes an inactive `page` to free its memory, keeping what is needed to
+    /// reopen it with [`Engine::restore_page`]. Returns `None`, leaving the page
+    /// open, for the active page or a page that has no address yet.
+    pub fn suspend_page(&mut self, page: PageId) -> Option<SuspendedPage> {
+        if self.active == Some(page) {
+            return None;
+        }
+        let webview = self.pages.get(page)?;
+        let suspended = SuspendedPage {
+            url: webview.url()?,
+            title: webview.page_title(),
+        };
+        self.close_page(page);
+        Some(suspended)
+    }
+
+    /// Reopens a suspended page as a new, hidden page at its last address.
+    pub fn restore_page(&mut self, suspended: &SuspendedPage) -> PageId {
+        self.open_url(suspended.url.clone())
+    }
+
+    fn open_url(&mut self, url: Url) -> PageId {
         let delegate: Rc<dyn WebViewDelegate> = self.pages.clone();
         let webview = WebViewBuilder::new(&self.servo, self.pages.page_context())
-            .url(address.into_url())
+            .url(url)
             .hidpi_scale_factor(Scale::new(self.pages.scale().get()))
             .delegate(delegate)
             .build();
