@@ -1,5 +1,6 @@
 //! Vbrowser desktop binary: window, event loop and native UI.
 
+mod cli;
 mod fonts;
 mod i18n;
 mod input;
@@ -10,7 +11,7 @@ mod tabs;
 mod ui;
 
 use anyhow::Context as _;
-use vb_engine::SearchEngine;
+use vb_engine::{SearchEngine, WebAddress};
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
@@ -25,7 +26,8 @@ fn main() -> anyhow::Result<()> {
     let event_loop = EventLoop::<EngineWake>::with_user_event()
         .build()
         .context("could not create the event loop")?;
-    let mut app = App::new(event_loop.create_proxy());
+    let startup = cli::startup_addresses(cli::args(), SEARCH);
+    let mut app = App::new(event_loop.create_proxy(), startup);
     event_loop
         .run_app(&mut app)
         .context("the event loop stopped with an error")?;
@@ -38,6 +40,8 @@ struct EngineWake;
 
 struct App {
     proxy: EventLoopProxy<EngineWake>,
+    /// Addresses from the command line, handed to the window once it opens.
+    startup: Vec<WebAddress>,
     state: AppState,
 }
 
@@ -50,9 +54,10 @@ enum AppState {
 }
 
 impl App {
-    fn new(proxy: EventLoopProxy<EngineWake>) -> Self {
+    fn new(proxy: EventLoopProxy<EngineWake>, startup: Vec<WebAddress>) -> Self {
         Self {
             proxy,
+            startup,
             state: AppState::Starting,
         }
     }
@@ -70,7 +75,11 @@ impl ApplicationHandler<EngineWake> for App {
         if !matches!(self.state, AppState::Starting) {
             return;
         }
-        self.state = match Running::start(event_loop, self.proxy.clone()) {
+        self.state = match Running::start(
+            event_loop,
+            self.proxy.clone(),
+            std::mem::take(&mut self.startup),
+        ) {
             Ok(running) => AppState::Running(Box::new(running)),
             Err(error) => {
                 event_loop.exit();

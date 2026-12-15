@@ -46,6 +46,11 @@ impl BrowserTabs {
         self.strip.is_empty()
     }
 
+    /// The leftmost tab.
+    pub(crate) fn first(&self) -> Option<TabId> {
+        self.strip.iter().next()
+    }
+
     pub(crate) fn active(&self) -> Option<TabId> {
         self.strip.active()
     }
