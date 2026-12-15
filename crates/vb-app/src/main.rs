@@ -4,6 +4,7 @@ mod cli;
 mod fonts;
 mod i18n;
 mod input;
+mod logging;
 mod pages;
 mod running;
 mod shield;
@@ -24,6 +25,7 @@ use crate::running::Running;
 const SEARCH: SearchEngine = SearchEngine::Google;
 
 fn main() -> anyhow::Result<()> {
+    logging::set_default_filter();
     let event_loop = EventLoop::<EngineWake>::with_user_event()
         .build()
         .context("could not create the event loop")?;

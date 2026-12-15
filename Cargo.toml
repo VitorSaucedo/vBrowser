@@ -33,7 +33,7 @@ http = "1.5.0"
 raw-window-handle = "0.6.2"
 rustls = { version = "0.23.46", default-features = false, features = ["aws-lc-rs", "std"] }
 thiserror = "2.0.21"
-tracing = "0.1.44"
+tracing = { version = "0.1.44", features = ["log"] }
 url = "2.5.9"
 winit = "0.30.13"
 
