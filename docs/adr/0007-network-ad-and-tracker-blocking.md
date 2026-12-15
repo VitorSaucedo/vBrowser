@@ -37,6 +37,12 @@ block in Servo's resource loading delegate, with the decision logic in
   filtering (element hiding) is added.
 - Ad frames loaded as documents are not blocked by `$subdocument` rules if
   Servo reports them as `document`; their scripts and images still are.
+- Memory (ARQ-06), measured with `scripts/compare-memory.sh` (8 mostly
+  ad-free sites, debug build, 3 runs each, 2026-12-15): settled PSS grew from
+  a median of 458 to 471 MiB (+13 MiB) and RSS from 682 to 724 MiB. This is the
+  engine's cost alone; on ad-heavy pages the skipped downloads offset it.
+  Building the engine at compile time (adblock can serialize it) would avoid
+  the startup parse and its temporary allocations.
 - Lists only change with a new build until verified updates (SEG-04) exist.
 - Every subresource now waits for a decision on the UI thread. A busy UI
   thread delays requests; matching itself is fast.
