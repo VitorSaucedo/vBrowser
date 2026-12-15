@@ -19,6 +19,11 @@ runs a script in the top-level document and returns its value.
 
 ## Decision
 
+- EasyList has no element hiding rules for major Brazilian sites (none for
+  `globo.com`; g1's feed ad slots stayed as empty boxes), so EasyList
+  Portuguese, by the same authors and under the same licenses, is bundled
+  too. It adds about 1700 rules (+76 KB of embedded data) and site rules
+  such as `g1.globo.com##.bstn-feed-ad`.
 - The bundled lists are parsed with all rule types. `vb-shield` exposes
   `Shield::page_selectors` and `Shield::class_id_selectors`, and drops
   selectors that could change how the following rules parse (braces,
@@ -66,8 +71,11 @@ runs a script in the top-level document and returns its value.
   (`$generichide`); test pages need another local name, such as
   `vb.localhost`.
 - Memory (ARQ-06), measured outside the browser (release build,
-  2026-12-15): the deserialized engine grows from 5.0 to 6.3 MiB RSS
-  (+1.3 MiB) and the embedded data from 4.9 to 6.2 MB. A typical page gets
-  about 430 selectors (~28 KB of CSS) in step 1; the page query takes about
-  0.1 ms. Wikipedia gets none (`$generichide` in EasyList).
+  2026-12-15): with EasyList and EasyPrivacy only, the deserialized engine
+  grows from 5.0 to 6.3 MiB RSS (+1.3 MiB) and the embedded data from 4.9 to
+  6.2 MB; EasyList Portuguese brings it to 6.3 MB. A typical page gets about
+  430 selectors (~28 KB of CSS) in step 1 (g1 450, uol 465); the page query
+  takes about 0.1 ms. Wikipedia gets none (`$generichide` in EasyList).
+- On g1 (debug build, 5 runs of 45 s each), CPU time stayed within noise of
+  `main` (median 115 s against 113 s) and peak RSS rose about 8 MiB.
 - The blocked counter in the address pill still counts network requests only.

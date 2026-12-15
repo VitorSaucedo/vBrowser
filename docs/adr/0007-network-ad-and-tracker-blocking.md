@@ -16,7 +16,8 @@ block in Servo's resource loading delegate, with the decision logic in
   the UI thread anyway.
 - EasyList and EasyPrivacy are bundled (`resources/filters/`) and parsed with
   `RuleTypes::NetworkOnly`, since cosmetic rules are not used yet (since
-  ADR 0009, all rule types; the embedded data is 6.2 MB). Parsing
+  ADR 0009, all rule types, with EasyList Portuguese added; the embedded
+  data is 6.3 MB). Parsing
   happens at compile time: `vb-shield`'s `build.rs` builds the engine and
   embeds `Engine::serialize()` output (4.9 MB); startup only deserializes it,
   which takes about 0.01 s in a release build instead of 0.12 s for parsing.
