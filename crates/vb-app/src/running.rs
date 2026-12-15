@@ -40,10 +40,12 @@ pub(crate) struct Running {
 }
 
 impl Running {
-    /// Opens the window, starts the engine and loads the start page in a first tab.
+    /// Opens the window and starts the engine, with one tab per `startup`
+    /// address, or a new tab page when there is none. The first tab is active.
     pub(crate) fn start(
         event_loop: &ActiveEventLoop,
         proxy: EventLoopProxy<EngineWake>,
+        startup: Vec<WebAddress>,
     ) -> anyhow::Result<Self> {
         let strings = Strings::load()?;
         let start_page = WebAddress::parse(pages::NEW_TAB).context("invalid start page")?;
@@ -86,7 +88,16 @@ impl Running {
             shown_title: None,
             exit_requested: false,
         };
-        running.open_tab();
+        if startup.is_empty() {
+            running.open_tab();
+        }
+        for address in startup {
+            running.open_tab_at(address);
+        }
+        let first = running.tabs.iter().next();
+        if let Some(first) = first {
+            running.activate_tab(first);
+        }
         Ok(running)
     }
 
@@ -248,7 +259,12 @@ impl Running {
 
     /// Opens the start page in a new tab at the end and makes it active.
     fn open_tab(&mut self) {
-        let page = self.engine.open_page(self.start_page.clone());
+        self.open_tab_at(self.start_page.clone());
+    }
+
+    /// Opens `address` in a new tab at the end and makes it active.
+    fn open_tab_at(&mut self, address: WebAddress) {
+        let page = self.engine.open_page(address);
         self.tabs.push(page);
         self.activate_tab(page);
     }

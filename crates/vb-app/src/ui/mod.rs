@@ -3,7 +3,7 @@
 mod address;
 mod brand;
 mod icons;
-mod omnibox;
+pub(crate) mod omnibox;
 mod style;
 mod tab_strip;
 mod toolbar;
