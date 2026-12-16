@@ -1,9 +1,12 @@
 //! Vbrowser desktop binary: window, event loop and native UI.
 
+mod browser_api;
 mod cli;
 mod fonts;
+mod history;
 mod i18n;
 mod input;
+mod json;
 mod logging;
 mod pages;
 mod profile;

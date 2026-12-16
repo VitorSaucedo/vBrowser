@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{history}}</title>
+  <link rel="stylesheet" href="vbrowser://shared/theme.css">
+  <link rel="stylesheet" href="history.css">
+  <script type="module" src="history.js"></script>
+</head>
+<body>
+  <main class="history" id="history"
+        data-empty="{{history_empty}}"
+        data-no-results="{{history_no_results}}"
+        data-today="{{history_today}}"
+        data-yesterday="{{history_yesterday}}"
+        data-delete="{{history_delete}}"
+        data-load-failed="{{history_load_failed}}"
+        data-action-failed="{{history_action_failed}}">
+    <header class="top">
+      <h1>{{history}}</h1>
+      <button type="button" id="clear" class="quiet">{{history_clear}}</button>
+    </header>
+    <div id="confirm" class="confirm" hidden>
+      <p>{{history_clear_confirm}}</p>
+      <button type="button" id="clear-yes" class="danger">{{history_clear_yes}}</button>
+      <button type="button" id="clear-no" class="quiet">{{history_cancel}}</button>
+    </div>
+    <form class="search" role="search" id="search-form">
+      <label class="visually-hidden" for="search">{{history_search}}</label>
+      <input id="search" type="search" autocomplete="off" placeholder="{{history_search}}">
+    </form>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <div id="list"></div>
+    <button type="button" id="more" class="quiet more" hidden>{{history_more}}</button>
+  </main>
+</body>
+</html>

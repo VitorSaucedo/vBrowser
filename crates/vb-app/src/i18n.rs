@@ -42,10 +42,26 @@ pub(crate) enum Text {
     SettingsInvalid,
     SettingsSaveFailed,
     SettingsLoadFailed,
+    History,
+    HistorySearch,
+    HistoryEmpty,
+    HistoryNoResults,
+    HistoryToday,
+    HistoryYesterday,
+    HistoryDelete,
+    HistoryClear,
+    HistoryClearConfirm,
+    HistoryClearYes,
+    HistoryCancel,
+    HistoryMore,
+    HistoryLoadFailed,
+    HistoryActionFailed,
+    SettingsHistory,
+    SettingsHistoryHint,
 }
 
 impl Text {
-    const ALL: [Self; 32] = [
+    const ALL: [Self; 48] = [
         Self::Back,
         Self::Forward,
         Self::Reload,
@@ -78,6 +94,22 @@ impl Text {
         Self::SettingsInvalid,
         Self::SettingsSaveFailed,
         Self::SettingsLoadFailed,
+        Self::History,
+        Self::HistorySearch,
+        Self::HistoryEmpty,
+        Self::HistoryNoResults,
+        Self::HistoryToday,
+        Self::HistoryYesterday,
+        Self::HistoryDelete,
+        Self::HistoryClear,
+        Self::HistoryClearConfirm,
+        Self::HistoryClearYes,
+        Self::HistoryCancel,
+        Self::HistoryMore,
+        Self::HistoryLoadFailed,
+        Self::HistoryActionFailed,
+        Self::SettingsHistory,
+        Self::SettingsHistoryHint,
     ];
 
     fn key(self) -> &'static str {
@@ -114,6 +146,22 @@ impl Text {
             Self::SettingsInvalid => "settings_invalid",
             Self::SettingsSaveFailed => "settings_save_failed",
             Self::SettingsLoadFailed => "settings_load_failed",
+            Self::History => "history",
+            Self::HistorySearch => "history_search",
+            Self::HistoryEmpty => "history_empty",
+            Self::HistoryNoResults => "history_no_results",
+            Self::HistoryToday => "history_today",
+            Self::HistoryYesterday => "history_yesterday",
+            Self::HistoryDelete => "history_delete",
+            Self::HistoryClear => "history_clear",
+            Self::HistoryClearConfirm => "history_clear_confirm",
+            Self::HistoryClearYes => "history_clear_yes",
+            Self::HistoryCancel => "history_cancel",
+            Self::HistoryMore => "history_more",
+            Self::HistoryLoadFailed => "history_load_failed",
+            Self::HistoryActionFailed => "history_action_failed",
+            Self::SettingsHistory => "settings_history",
+            Self::SettingsHistoryHint => "settings_history_hint",
         }
     }
 

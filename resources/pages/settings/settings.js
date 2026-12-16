@@ -20,7 +20,9 @@ function show(settings) {
   for (const radio of form.querySelectorAll('input[name="search"]')) {
     radio.checked = radio.value === settings.search;
   }
-  form.elements.namedItem("blocking").checked = settings.blocking === "on";
+  for (const name of ["blocking", "history"]) {
+    form.elements.namedItem(name).checked = settings[name] === "on";
+  }
   form.elements.namedItem("suspend_after_minutes").value = settings.suspend_after_minutes;
   form.elements.namedItem("max_live_tabs").value = settings.max_live_tabs;
 }

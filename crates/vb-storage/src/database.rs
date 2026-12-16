@@ -15,6 +15,14 @@ pub(crate) const FILE_NAME: &str = "vbrowser.sqlite";
 const MIGRATIONS: &[&str] = &[
     // 1: settings as key/value text (see `Settings::to_pairs`).
     "CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL) STRICT;",
+    // 2: browsing history (see `history`).
+    "CREATE TABLE visits (
+        id INTEGER PRIMARY KEY,
+        url TEXT NOT NULL,
+        title TEXT,
+        visited_at INTEGER NOT NULL
+    ) STRICT;
+    CREATE INDEX visits_by_time ON visits (visited_at, id);",
 ];
 
 /// Why the database cannot be used.
@@ -46,14 +54,22 @@ pub struct LoadedSettings {
 /// An open, up to date database.
 #[derive(Debug)]
 pub struct Database {
-    connection: Connection,
+    pub(crate) connection: Connection,
 }
 
 impl Database {
     /// Opens the profile's database, creating it or bringing its schema up to
     /// date as needed.
+    ///
+    /// Writes go through SQLite's write-ahead log with `synchronous=NORMAL`,
+    /// so recording a visit does not wait for the disk on the UI thread; a
+    /// power cut may lose the last few writes, never corrupt the file.
     pub fn open(profile: &Profile) -> Result<Self, StorageError> {
-        Self::migrated(Connection::open(profile.database_path())?)
+        let database = Self::migrated(Connection::open(profile.database_path())?)?;
+        database
+            .connection
+            .execute_batch("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;")?;
+        Ok(database)
     }
 
     /// A database that lives in memory only and is lost when dropped, for a
@@ -193,7 +209,7 @@ mod tests {
             error,
             StorageError::NewerSchema {
                 found: 99,
-                known: 1
+                known: 2
             }
         ));
         let version: u32 = Connection::open(&path)

@@ -58,6 +58,10 @@ const BASE: &str = "html, body {
   font-family: var(--vb-font-ui);
   font-size: var(--vb-font-size);
 }
+/* Page styles that set `display` must not show elements marked hidden. */
+[hidden] {
+  display: none !important;
+}
 .visually-hidden {
   position: absolute;
   width: 1px;

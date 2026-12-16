@@ -23,6 +23,16 @@ pub enum Blocking {
     Off,
 }
 
+/// Whether visited pages are added to the history.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum HistoryRecording {
+    /// Record visits, as browsers usually do.
+    #[default]
+    On,
+    /// Record nothing; what is already recorded stays until deleted.
+    Off,
+}
+
 /// Minutes an inactive tab may stay unused before it is suspended, from 1 to
 /// 1440 (a day).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -85,6 +95,8 @@ pub struct Settings {
     pub suspend_after: IdleMinutes,
     /// How many tabs stay live.
     pub max_live_tabs: LiveTabs,
+    /// Whether visits are recorded.
+    pub history: HistoryRecording,
 }
 
 /// Storage keys. Renaming one loses the stored value: add a new key instead.
@@ -92,6 +104,7 @@ const SEARCH: &str = "search";
 const BLOCKING: &str = "blocking";
 const SUSPEND_AFTER: &str = "suspend_after_minutes";
 const MAX_LIVE_TABS: &str = "max_live_tabs";
+const HISTORY: &str = "history";
 
 /// Why [`Settings::set`] refused a change.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -113,7 +126,7 @@ impl Settings {
     /// let pairs = Settings::default().to_pairs();
     /// assert_eq!(pairs[0], ("search", "google".to_owned()));
     /// ```
-    pub fn to_pairs(self) -> [(&'static str, String); 4] {
+    pub fn to_pairs(self) -> [(&'static str, String); 5] {
         let search = match self.search {
             SearchProvider::Google => "google",
             SearchProvider::DuckDuckGo => "duckduckgo",
@@ -122,11 +135,16 @@ impl Settings {
             Blocking::On => "on",
             Blocking::Off => "off",
         };
+        let history = match self.history {
+            HistoryRecording::On => "on",
+            HistoryRecording::Off => "off",
+        };
         [
             (SEARCH, search.to_owned()),
             (BLOCKING, blocking.to_owned()),
             (SUSPEND_AFTER, self.suspend_after.get().to_string()),
             (MAX_LIVE_TABS, self.max_live_tabs.get().to_string()),
+            (HISTORY, history.to_owned()),
         ]
     }
 
@@ -154,6 +172,7 @@ impl Settings {
                 .ok()
                 .and_then(LiveTabs::new)
                 .map(|v| self.max_live_tabs = v),
+            HISTORY => parse_history(value).map(|v| self.history = v),
             _ => return Err(SettingError::UnknownKey),
         };
         valid.ok_or(SettingError::InvalidValue)
@@ -195,6 +214,14 @@ fn parse_blocking(value: &str) -> Option<Blocking> {
     }
 }
 
+fn parse_history(value: &str) -> Option<HistoryRecording> {
+    match value {
+        "on" => Some(HistoryRecording::On),
+        "off" => Some(HistoryRecording::Off),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -205,6 +232,7 @@ mod tests {
             blocking: Blocking::Off,
             suspend_after: IdleMinutes::new(45).unwrap(),
             max_live_tabs: LiveTabs::new(3).unwrap(),
+            history: HistoryRecording::Off,
         }
     }
 
@@ -213,6 +241,7 @@ mod tests {
         let defaults = Settings::default();
         assert_eq!(defaults.search, SearchProvider::Google);
         assert_eq!(defaults.blocking, Blocking::On);
+        assert_eq!(defaults.history, HistoryRecording::On);
         assert_eq!(defaults.suspend_after.get(), 20);
         assert_eq!(defaults.max_live_tabs.get(), 6);
     }

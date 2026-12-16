@@ -12,6 +12,8 @@ pub(crate) enum Command {
     FocusAddress,
     /// Opens the settings page in a new tab (Ctrl+,).
     OpenSettings,
+    /// Opens the history page in a new tab (Ctrl+H).
+    OpenHistory,
 }
 
 /// The command for a key press, if it is a browser shortcut.
@@ -32,6 +34,7 @@ pub(crate) fn command(key: &Key, modifiers: ModifiersState) -> Option<Command> {
             "w" => Some(Command::CloseTab),
             "l" => Some(Command::FocusAddress),
             "," => Some(Command::OpenSettings),
+            "h" => Some(Command::OpenHistory),
             _ => None,
         },
         _ => None,
@@ -54,6 +57,7 @@ mod tests {
         assert_eq!(command(&character("w"), CTRL), Some(Command::CloseTab));
         assert_eq!(command(&character("l"), CTRL), Some(Command::FocusAddress));
         assert_eq!(command(&character(","), CTRL), Some(Command::OpenSettings));
+        assert_eq!(command(&character("h"), CTRL), Some(Command::OpenHistory));
         // Caps Lock reports upper case.
         assert_eq!(command(&character("T"), CTRL), Some(Command::NewTab));
     }
