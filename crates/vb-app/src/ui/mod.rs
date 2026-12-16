@@ -59,6 +59,17 @@ pub(crate) enum Action {
     NewTab,
     CloseTab(TabId),
     ActivateTab(TabId),
+    /// Put a tab at `index` in the row (0 is the leftmost), after a drag.
+    MoveTab {
+        tab: TabId,
+        index: usize,
+    },
+    /// The tab menu's choices.
+    ReloadTab(TabId),
+    DuplicateTab(TabId),
+    CloseOtherTabs(TabId),
+    CloseTabsToRight(TabId),
+    ReopenClosedTab,
     /// Turn ad and tracker blocking on or off on a site, then reload.
     SetSiteBlocking {
         site: Site,
@@ -79,6 +90,10 @@ pub(crate) struct TabInfo {
     pub(crate) zoom: Option<ZoomPercent>,
     /// Pop-ups blocked on the page; only known for the active tab.
     pub(crate) popups: Option<PopupNotice>,
+    /// The site's icon, once the app has made it a texture.
+    pub(crate) favicon: Option<egui::TextureId>,
+    /// Whether the page plays sound or video.
+    pub(crate) playing: bool,
 }
 
 /// Pop-ups on the active page: how many were blocked since it loaded, and
@@ -205,6 +220,11 @@ impl Ui {
     /// Hides the bar while a page is full screen, or shows it again.
     pub(crate) fn set_bar_hidden(&mut self, hidden: bool) {
         self.bar_hidden = hidden;
+    }
+
+    /// egui's context, for making textures.
+    pub(crate) fn context(&self) -> &egui::Context {
+        &self.egui.egui_ctx
     }
 
     /// Draws the UI with the light or dark palette.

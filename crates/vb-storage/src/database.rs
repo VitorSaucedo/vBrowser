@@ -39,6 +39,13 @@ const MIGRATIONS: &[&str] = &[
     ) STRICT;",
     // 5: page zoom chosen per site (see `zoom`).
     "CREATE TABLE site_zoom (site TEXT PRIMARY KEY NOT NULL, percent INTEGER NOT NULL) STRICT;",
+    // 6: the tabs open when the browser last ran (see `session`).
+    "CREATE TABLE session_tabs (
+        position INTEGER PRIMARY KEY,
+        url TEXT NOT NULL,
+        title TEXT,
+        active INTEGER NOT NULL
+    ) STRICT;",
 ];
 
 /// Why the database cannot be used.
@@ -225,7 +232,7 @@ mod tests {
             error,
             StorageError::NewerSchema {
                 found: 99,
-                known: 5
+                known: 6
             }
         ));
         let version: u32 = Connection::open(&path)

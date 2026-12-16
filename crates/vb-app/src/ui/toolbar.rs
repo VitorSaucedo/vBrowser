@@ -2,14 +2,18 @@
 //! field, other tabs = chips) and the new tab button.
 
 use egui::scroll_area::ScrollBarVisibility;
-use egui::{Align, Layout, ScrollArea, vec2};
+use egui::{Align, CursorIcon, Layout, Rangef, ScrollArea, Stroke, vec2};
 use vb_engine::LoadState;
+use vb_tabs::TabId;
 use vb_theme::METRICS;
 
 use super::address::AddressField;
 use super::icons::{self, ButtonSize, Icon};
 use super::{Action, Chrome, brand, tab_strip};
 use crate::i18n::{Strings, Text};
+
+/// Width of the line that shows where a dragged tab would land.
+const DROP_LINE_WIDTH: f32 = 2.0;
 
 /// State the bar keeps between frames.
 #[derive(Debug, Default)]
@@ -101,12 +105,24 @@ impl Toolbar {
             .scroll_bar_visibility(ScrollBarVisibility::AlwaysHidden)
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
+                    // Each tab's span, and the chip being dragged.
+                    let mut spans: Vec<(TabId, Rangef)> = Vec::with_capacity(chrome.tabs.len());
+                    let mut dragged = None;
                     for tab in chrome.tabs {
+                        let left = ui.cursor().left();
                         if Some(tab.tab) == chrome.active {
                             self.address.show(ui, widths.active, tab, strings, actions);
                         } else {
-                            tab_strip::chip(ui, widths.chip, tab, strings, actions);
+                            let chip = tab_strip::chip(ui, widths.chip, tab, strings, actions);
+                            if chip.dragged() || chip.drag_stopped() {
+                                dragged = Some((tab.tab, chip.drag_stopped()));
+                            }
                         }
+                        let right = ui.cursor().left() - spacing;
+                        spans.push((tab.tab, Rangef::new(left, right)));
+                    }
+                    if let Some((tab, dropped)) = dragged {
+                        drag(ui, tab, dropped, &spans, actions);
                     }
                 });
             });
@@ -116,4 +132,39 @@ impl Toolbar {
         self.address.stop_editing();
         actions.push(action);
     }
+}
+
+/// Follows a chip being dragged along the row: a line marks where it would
+/// land, and dropping it there moves the tab.
+fn drag(
+    ui: &egui::Ui,
+    tab: TabId,
+    dropped: bool,
+    spans: &[(TabId, Rangef)],
+    actions: &mut Vec<Action>,
+) {
+    let Some(pointer) = ui.ctx().pointer_interact_pos() else {
+        return;
+    };
+    let others: Vec<Rangef> = spans
+        .iter()
+        .filter(|(other, _)| *other != tab)
+        .map(|(_, span)| *span)
+        .collect();
+    let middles: Vec<f32> = others.iter().map(|span| span.center()).collect();
+    let index = tab_strip::drop_index(&middles, pointer.x);
+    if dropped {
+        actions.push(Action::MoveTab { tab, index });
+        return;
+    }
+    ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+    let gap = ui.spacing().item_spacing.x / 2.0;
+    let x = match others.get(index) {
+        Some(span) => span.min - gap,
+        None => others.last().map_or(pointer.x, |span| span.max + gap),
+    };
+    let palette = super::style::palette(ui.ctx());
+    let line = Stroke::new(DROP_LINE_WIDTH, super::style::color(palette.accent));
+    let height = ui.min_rect().y_range();
+    ui.painter().vline(x, height, line);
 }

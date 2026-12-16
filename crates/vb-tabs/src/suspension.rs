@@ -61,6 +61,11 @@ impl<K: Copy + Eq + Hash> Activity<K> {
         }
     }
 
+    /// Whether `key` plays media now.
+    pub fn is_playing(&self, key: K) -> bool {
+        self.playing.contains(&key)
+    }
+
     /// Forgets a closed tab.
     pub fn forget(&mut self, key: K) {
         self.last_used.remove(&key);
@@ -258,5 +263,17 @@ mod tests {
                 .next_deadline(policy(6), &live(2), Some(0), now)
                 .is_some()
         );
+    }
+
+    #[test]
+    fn playing_is_reported_until_it_stops_or_the_tab_closes() {
+        let mut activity = Activity::default();
+        activity.set_playing(1, true);
+        assert!(activity.is_playing(1));
+        activity.set_playing(1, false);
+        assert!(!activity.is_playing(1));
+        activity.set_playing(2, true);
+        activity.forget(2);
+        assert!(!activity.is_playing(2));
     }
 }

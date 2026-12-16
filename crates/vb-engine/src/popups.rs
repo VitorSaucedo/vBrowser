@@ -16,10 +16,37 @@ use url::Url;
 /// open another: HTML's "transient activation".
 pub(crate) const ACTIVATION_LASTS: Duration = Duration::from_secs(5);
 
-/// Whether a page may open another now.
-fn allowed(last_activation: Option<Instant>, now: Instant, site_allowed: bool) -> bool {
-    site_allowed
-        || last_activation.is_some_and(|at| now.saturating_duration_since(at) < ACTIVATION_LASTS)
+/// The user's last click or key press in a page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Activation {
+    pub(crate) at: Instant,
+    /// A middle click or a Ctrl+click: a link it opens goes to a
+    /// background tab.
+    pub(crate) background: bool,
+}
+
+/// Where a page another opens is shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Opening {
+    /// In a new tab, which becomes the active one.
+    Front,
+    /// In a new tab next to its opener, without leaving the opener.
+    Background,
+}
+
+/// How a page may open another now, or `None` when that is a pop-up the
+/// user did not ask for.
+fn opening(last: Option<Activation>, now: Instant, site_allowed: bool) -> Option<Opening> {
+    match last {
+        Some(last) if now.saturating_duration_since(last.at) < ACTIVATION_LASTS => {
+            Some(if last.background {
+                Opening::Background
+            } else {
+                Opening::Front
+            })
+        }
+        _ => site_allowed.then_some(Opening::Front),
+    }
 }
 
 /// The site pop-ups are allowed on: the host, lower case, without a leading
@@ -36,23 +63,29 @@ fn site_of(url: &Url) -> Option<String> {
 /// open pop-ups for this session.
 #[derive(Debug, Default)]
 pub(crate) struct Popups {
-    activations: RefCell<HashMap<WebViewId, Instant>>,
+    activations: RefCell<HashMap<WebViewId, Activation>>,
     allowed_sites: RefCell<HashSet<String>>,
 }
 
 impl Popups {
     /// The user clicked or typed in `page`.
-    pub(crate) fn activated(&self, page: WebViewId, at: Instant) {
-        self.activations.borrow_mut().insert(page, at);
+    pub(crate) fn activated(&self, page: WebViewId, activation: Activation) {
+        self.activations.borrow_mut().insert(page, activation);
     }
 
-    /// Whether `page`, showing `url`, may open another page now.
-    pub(crate) fn may_open(&self, page: WebViewId, url: Option<&Url>, now: Instant) -> bool {
+    /// How `page`, showing `url`, may open another page now; `None` when
+    /// it may not.
+    pub(crate) fn opening(
+        &self,
+        page: WebViewId,
+        url: Option<&Url>,
+        now: Instant,
+    ) -> Option<Opening> {
         let site_allowed = url
             .and_then(site_of)
             .is_some_and(|site| self.allowed_sites.borrow().contains(&site));
         let last = self.activations.borrow().get(&page).copied();
-        allowed(last, now, site_allowed)
+        opening(last, now, site_allowed)
     }
 
     /// Allows or blocks pop-ups again on the site of `url`.
@@ -87,19 +120,43 @@ mod tests {
         Url::parse(text).unwrap()
     }
 
+    fn click(at: Instant, background: bool) -> Option<Activation> {
+        Some(Activation { at, background })
+    }
+
     #[test]
     fn opening_needs_a_recent_click_or_key() {
         let now = Instant::now();
         let later = now + Duration::from_secs(2);
-        assert!(allowed(Some(now), later, false));
-        assert!(!allowed(Some(now), now + ACTIVATION_LASTS, false));
-        assert!(!allowed(None, now, false));
+        assert_eq!(
+            opening(click(now, false), later, false),
+            Some(Opening::Front)
+        );
+        assert_eq!(
+            opening(click(now, false), now + ACTIVATION_LASTS, false),
+            None
+        );
+        assert_eq!(opening(None, now, false), None);
     }
 
     #[test]
     fn allowed_sites_open_without_a_click() {
         let now = Instant::now();
-        assert!(allowed(None, now, true));
+        assert_eq!(opening(None, now, true), Some(Opening::Front));
+    }
+
+    #[test]
+    fn middle_and_ctrl_clicks_open_in_the_background() {
+        let now = Instant::now();
+        let later = now + Duration::from_secs(1);
+        assert_eq!(
+            opening(click(now, true), later, false),
+            Some(Opening::Background)
+        );
+        // An old background click no longer counts: an allowed site's own
+        // pop-up shows in front.
+        let old = now + ACTIVATION_LASTS;
+        assert_eq!(opening(click(now, true), old, true), Some(Opening::Front));
     }
 
     #[test]

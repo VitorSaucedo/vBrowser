@@ -2,7 +2,7 @@
 //! site and leaving full screen.
 
 use super::Engine;
-use crate::PageId;
+use crate::{Favicon, PageId};
 
 impl Engine {
     /// Allows (or blocks again) pop-ups opened without a click on the site
@@ -19,6 +19,14 @@ impl Engine {
             .get(page)
             .and_then(|webview| webview.url())
             .is_some_and(|url| self.pages.popups().is_allowed(&url))
+    }
+
+    /// The icon of the site `page` shows, small enough to keep per tab;
+    /// `None` until the site has one.
+    pub fn favicon(&self, page: PageId) -> Option<Favicon> {
+        let webview = self.pages.get(page)?;
+        let image = webview.favicon()?;
+        Favicon::from_servo(&image)
     }
 
     /// Takes `page` out of full screen, as its own exit would.

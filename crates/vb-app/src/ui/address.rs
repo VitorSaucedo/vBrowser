@@ -151,11 +151,8 @@ impl AddressField {
         let spacing = ui.spacing().item_spacing.x;
         let spinner = if loading { SPINNER_SIZE + spacing } else { 0.0 };
         let trailing = ButtonSize::SMALL.side + spacing + spinner + badge_width;
-        let mut layouter = |ui: &egui::Ui, text: &dyn TextBuffer, wrap_width: f32| {
-            let mut job = address_layout(text.as_str(), style::palette(ui.ctx()));
-            job.wrap.max_width = wrap_width;
-            ui.fonts_mut(|fonts| fonts.layout_job(job))
-        };
+        let mut layouter =
+            |ui: &egui::Ui, text: &dyn TextBuffer, _wrap_width: f32| one_line(ui, text.as_str());
         let field = ui.add(
             TextEdit::singleline(&mut self.text)
                 .id(id)
@@ -204,6 +201,14 @@ fn split_scheme(address: &str) -> (&str, &str) {
         .map_or(("", address), |scheme| address.split_at(scheme.len()))
 }
 
+/// The address laid out on one line, however long: the field clips what
+/// does not fit. egui hands the layouter the field's width, but wrapping at
+/// it would break a long address onto a second line the field cannot show.
+fn one_line(ui: &egui::Ui, address: &str) -> std::sync::Arc<egui::Galley> {
+    let job = address_layout(address, style::palette(ui.ctx()));
+    ui.fonts_mut(|fonts| fonts.layout_job(job))
+}
+
 /// Address text with a muted scheme and the rest in the main text color.
 fn address_layout(address: &str, palette: &Palette) -> LayoutJob {
     let font = FontId::proportional(TYPOGRAPHY.body_size);
@@ -244,5 +249,14 @@ mod tests {
         let job = address_layout("https://ação.br", &vb_theme::LIGHT);
         assert_eq!(job.text, "https://ação.br");
         assert_eq!(job.sections.len(), 2);
+    }
+
+    #[test]
+    fn long_addresses_stay_on_one_line() {
+        let ctx = egui::Context::default();
+        let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let long = format!("https://example.com/{}", "segment/".repeat(40));
+            assert_eq!(one_line(ui, &long).rows.len(), 1);
+        });
     }
 }

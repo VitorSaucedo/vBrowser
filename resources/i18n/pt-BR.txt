@@ -125,3 +125,17 @@ popups_why = A página tentou abrir janelas sem um clique seu.
 popups_allow = Permitir pop-ups neste site até fechar o navegador
 popups_allowed_here = Pop-ups permitidos neste site até fechar o navegador
 popups_block_again = Bloquear pop-ups de novo
+
+# Menu das abas
+tab_reload = Recarregar
+tab_duplicate = Duplicar aba
+tab_close_others = Fechar as outras abas
+tab_close_right = Fechar as abas à direita
+tab_reopen_closed = Reabrir aba fechada
+tab_playing = Tocando som
+
+# Ao abrir: restaurar a sessão
+settings_startup = Ao abrir o Vbrowser
+startup_new_tab = Mostrar uma nova aba
+startup_restore = Continuar de onde parei
+settings_startup_hint = As abas da última vez voltam suspensas: só a aba ativa carrega. O histórico de voltar e avançar de cada aba não volta.

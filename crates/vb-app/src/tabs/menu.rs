@@ -1,0 +1,74 @@
+//! What the tab menu and dragging do to the row of tabs.
+
+use std::time::Instant;
+
+use vb_engine::{Engine, WebAddress};
+use vb_tabs::TabId;
+
+use super::{BrowserTabs, TabPage};
+
+impl BrowserTabs {
+    /// Puts `tab` at `index` (0 is the leftmost), after a drag.
+    pub(crate) fn move_tab(&mut self, tab: TabId, index: usize) -> bool {
+        self.strip.move_to(tab, index)
+    }
+
+    /// Reloads `tab`'s page. A suspended tab loads afresh anyway once shown.
+    pub(crate) fn reload_tab(&self, engine: &Engine, tab: TabId) {
+        if let Some(TabPage::Live(page)) = self.pages.get(&tab) {
+            engine.reload_page(*page);
+        }
+    }
+
+    /// Opens `tab`'s address again in a new tab right after it, and shows
+    /// it; `start` when `tab` shows the new tab page. Its history is not
+    /// copied: Servo cannot.
+    pub(crate) fn duplicate(
+        &mut self,
+        engine: &mut Engine,
+        tab: TabId,
+        start: WebAddress,
+        now: Instant,
+    ) {
+        let Some(index) = self.strip.index_of(tab) else {
+            return;
+        };
+        let address = self.address(engine, tab).unwrap_or(start);
+        let page = engine.open_page(address);
+        let copy = self.track(page);
+        self.strip.insert_at(index + 1, copy);
+        self.activate(engine, copy, now);
+    }
+
+    /// Closes every tab but `keep`, which becomes the active one.
+    pub(crate) fn close_others(&mut self, engine: &mut Engine, keep: TabId, now: Instant) {
+        if !self.strip.contains(keep) {
+            return;
+        }
+        // Showing `keep` first spares waking up a neighbor of each closed tab.
+        self.activate(engine, keep, now);
+        let others: Vec<TabId> = self.strip.iter().filter(|tab| *tab != keep).collect();
+        for tab in others {
+            self.close(engine, tab, now);
+        }
+    }
+
+    /// Closes the tabs right of `tab`. If the active one is among them,
+    /// `tab` becomes active.
+    pub(crate) fn close_to_right(&mut self, engine: &mut Engine, tab: TabId, now: Instant) {
+        let Some(index) = self.strip.index_of(tab) else {
+            return;
+        };
+        let right: Vec<TabId> = self.strip.iter().skip(index + 1).collect();
+        if self
+            .strip
+            .active()
+            .is_some_and(|active| right.contains(&active))
+        {
+            self.activate(engine, tab, now);
+        }
+        for tab in right {
+            self.close(engine, tab, now);
+        }
+    }
+}

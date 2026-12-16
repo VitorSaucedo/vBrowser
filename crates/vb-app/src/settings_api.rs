@@ -131,7 +131,7 @@ mod tests {
         }
     }
 
-    const DEFAULT_JSON: &str = r#"{"search":"google","blocking":"on","suspend_after_minutes":"20","max_live_tabs":"6","history":"on","filter_updates":"on","appearance":"system"}"#;
+    const DEFAULT_JSON: &str = r#"{"search":"google","blocking":"on","suspend_after_minutes":"20","max_live_tabs":"6","history":"on","filter_updates":"on","appearance":"system","startup":"new_tab"}"#;
 
     #[test]
     fn reads_the_current_settings() {

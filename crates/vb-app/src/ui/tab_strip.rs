@@ -1,7 +1,10 @@
 //! Inactive tabs drawn as compact chips, and the width rules shared with the active tab.
 
 use egui::text::{LayoutJob, TextWrapping};
-use egui::{CornerRadius, FontId, Rect, Sense, Spinner, Stroke, StrokeKind, Vec2, pos2, vec2};
+use egui::{
+    CornerRadius, FontId, Image, Rect, Response, Sense, Spinner, Stroke, StrokeKind, Vec2, pos2,
+    vec2,
+};
 use vb_engine::{LoadState, PageState};
 use vb_tabs::TabId;
 use vb_theme::{METRICS, TYPOGRAPHY};
@@ -13,6 +16,10 @@ use crate::i18n::{Strings, Text};
 
 /// Side of the loading spinner on a chip.
 const SPINNER_SIZE: f32 = 12.0;
+/// Side of the site icon on a chip.
+const FAVICON_SIZE: f32 = 16.0;
+/// Side of the "playing sound" icon on a chip.
+const SPEAKER_SIZE: f32 = 13.0;
 
 /// Widths of the active tab (address field) and of each inactive chip.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -61,16 +68,24 @@ pub(super) fn label(state: Option<&PageState>) -> Option<String> {
     (!label.is_empty()).then(|| label.to_owned())
 }
 
-/// Draws an inactive tab. Click activates it; the "×" or a middle click closes it.
+/// Where a dragged tab lands when dropped at `x`: the number of other tabs
+/// whose middle is left of it, which is its index once taken out of the row.
+pub(super) fn drop_index(other_middles: &[f32], x: f32) -> usize {
+    other_middles.iter().filter(|middle| **middle < x).count()
+}
+
+/// Draws an inactive tab. Click activates it; the "×" or a middle click
+/// closes it; a right click opens the tab menu. Returns the chip's
+/// response, which the row follows for dragging.
 pub(super) fn chip(
     ui: &mut egui::Ui,
     width: f32,
     tab: &TabInfo,
     strings: &Strings,
     actions: &mut Vec<Action>,
-) {
+) -> Response {
     let (rect, response) =
-        ui.allocate_exact_size(vec2(width, METRICS.control_height), Sense::click());
+        ui.allocate_exact_size(vec2(width, METRICS.control_height), Sense::click_and_drag());
     let close_center = pos2(
         rect.right() - f32::from(METRICS.pill_radius),
         rect.center().y,
@@ -106,15 +121,25 @@ pub(super) fn chip(
         .state
         .as_ref()
         .is_some_and(|state| state.load == LoadState::Loading);
+    let gap = ui.spacing().item_spacing.x;
+    let square = |left: f32, side: f32| {
+        Rect::from_min_size(pos2(left, rect.center().y - side / 2.0), Vec2::splat(side))
+    };
     if loading {
-        let spinner = Rect::from_min_size(
-            pos2(left, rect.center().y - SPINNER_SIZE / 2.0),
-            Vec2::splat(SPINNER_SIZE),
-        );
         Spinner::new()
             .color(color(palette.accent))
-            .paint_at(ui, spinner);
-        left += SPINNER_SIZE + ui.spacing().item_spacing.x;
+            .paint_at(ui, square(left, SPINNER_SIZE));
+        left += SPINNER_SIZE + gap;
+    } else if let Some(favicon) = tab.favicon {
+        let size = Vec2::splat(FAVICON_SIZE);
+        Image::new((favicon, size)).paint_at(ui, square(left, FAVICON_SIZE));
+        left += FAVICON_SIZE + gap;
+    }
+    if tab.playing {
+        let stroke = Stroke::new(METRICS.icon_stroke * 0.8, ink);
+        let center = square(left, SPEAKER_SIZE).center();
+        icons::paint(painter, Icon::Speaker, center, SPEAKER_SIZE, stroke);
+        left += SPEAKER_SIZE + gap;
     }
     let mut job = LayoutJob::simple_singleline(
         text.to_owned(),
@@ -150,7 +175,31 @@ pub(super) fn chip(
         actions.push(Action::ActivateTab(tab.tab));
     }
     close.on_hover_text(strings.get(Text::CloseTab));
-    response.on_hover_text(text);
+    let response = if tab.playing {
+        response.on_hover_text(format!("{text}\n{}", strings.get(Text::TabPlaying)))
+    } else {
+        response.on_hover_text(text)
+    };
+    response.context_menu(|ui| menu(ui, tab.tab, strings, actions));
+    response
+}
+
+/// The tab menu, on a right click.
+fn menu(ui: &mut egui::Ui, tab: TabId, strings: &Strings, actions: &mut Vec<Action>) {
+    let items = [
+        (Text::TabReload, Action::ReloadTab(tab)),
+        (Text::TabDuplicate, Action::DuplicateTab(tab)),
+        (Text::CloseTab, Action::CloseTab(tab)),
+        (Text::TabCloseOthers, Action::CloseOtherTabs(tab)),
+        (Text::TabCloseRight, Action::CloseTabsToRight(tab)),
+        (Text::TabReopenClosed, Action::ReopenClosedTab),
+    ];
+    for (label, action) in items {
+        if ui.button(strings.get(label)).clicked() {
+            actions.push(action);
+            ui.close();
+        }
+    }
 }
 
 fn close_id(tab: TabId) -> egui::Id {
@@ -215,6 +264,16 @@ mod tests {
     fn row_narrower_than_the_address_minimum() {
         let widths = widths(100.0, 0, SPACING);
         assert_eq!(widths.active, METRICS.address_min_width);
+    }
+
+    #[test]
+    fn dropped_tabs_land_between_the_middles_they_pass() {
+        let middles = [50.0, 150.0, 250.0];
+        assert_eq!(drop_index(&middles, 10.0), 0);
+        assert_eq!(drop_index(&middles, 100.0), 1);
+        assert_eq!(drop_index(&middles, 249.0), 2);
+        assert_eq!(drop_index(&middles, 900.0), 3);
+        assert_eq!(drop_index(&[], 42.0), 0);
     }
 
     #[test]

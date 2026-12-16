@@ -119,6 +119,26 @@ impl<K: Copy + Eq> TabStrip<K> {
         self.entries.insert(opener_index + 1 + siblings, entry);
     }
 
+    /// Moves `key` to `index` (0 is the leftmost; past the end means last),
+    /// as dragging a tab does. A moved tab no longer counts as opened from
+    /// another, so later links do not land next to it. Returns `false` for
+    /// unknown keys.
+    pub fn move_to(&mut self, key: K, index: usize) -> bool {
+        let Some(from) = self.position(key) else {
+            return false;
+        };
+        let entry = self.entries.remove(from);
+        let index = index.min(self.len());
+        self.entries.insert(
+            index,
+            Entry {
+                opener: None,
+                ..entry
+            },
+        );
+        true
+    }
+
     /// Makes `key` the active tab. Returns `false` for unknown keys.
     pub fn activate(&mut self, key: K) -> bool {
         let known = self.contains(key);
@@ -336,5 +356,26 @@ mod tests {
         assert_eq!(tabs.get(0), Some(1));
         assert_eq!(tabs.get(2), None);
         assert_eq!(tabs.last(), Some(2));
+    }
+
+    #[test]
+    fn moving_a_tab_reorders_the_strip() {
+        let mut tabs = strip(&[1, 2, 3, 4]);
+        assert!(tabs.move_to(1, 2));
+        assert_eq!(tabs.iter().collect::<Vec<_>>(), [2, 3, 1, 4]);
+        assert!(tabs.move_to(4, 0));
+        assert_eq!(tabs.iter().collect::<Vec<_>>(), [4, 2, 3, 1]);
+        assert!(tabs.move_to(2, 99));
+        assert_eq!(tabs.iter().collect::<Vec<_>>(), [4, 3, 1, 2]);
+        assert!(!tabs.move_to(9, 0));
+    }
+
+    #[test]
+    fn a_moved_tab_is_no_longer_grouped_with_its_opener() {
+        let mut tabs = strip(&[1]);
+        tabs.insert_opened_from(2, 1);
+        tabs.move_to(2, 1);
+        tabs.insert_opened_from(3, 1);
+        assert_eq!(tabs.iter().collect::<Vec<_>>(), [1, 3, 2]);
     }
 }

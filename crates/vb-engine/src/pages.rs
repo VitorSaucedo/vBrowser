@@ -314,14 +314,14 @@ impl WebViewDelegate for Pages {
     /// Opens a page another asked for, unless it is a pop-up the user did
     /// not ask for: dropping the request makes `window.open` return `null`.
     fn request_create_new(&self, parent: WebView, request: CreateNewWebViewRequest) {
-        if !self
+        let Some(opening) = self
             .popups
-            .may_open(parent.id(), parent.url().as_ref(), Instant::now())
-        {
+            .opening(parent.id(), parent.url().as_ref(), Instant::now())
+        else {
             tracing::debug!("blocked a pop-up opened without a click");
             self.report(EngineEvent::PopupBlocked(PageId(parent.id())));
             return;
-        }
+        };
         let webview = request
             .builder(self.page_context())
             .user_content_manager(self.user_content())
@@ -332,6 +332,7 @@ impl WebViewDelegate for Pages {
         self.report(EngineEvent::PageOpened {
             page,
             opener: PageId(parent.id()),
+            opening,
         });
     }
 
@@ -365,6 +366,11 @@ impl WebViewDelegate for Pages {
             page: PageId(webview.id()),
             on: full_screen,
         });
+    }
+
+    /// The app asks for the new icon with [`crate::Engine::favicon`].
+    fn notify_favicon_changed(&self, webview: WebView) {
+        self.report(EngineEvent::FaviconChanged(PageId(webview.id())));
     }
 
     /// Playback changes keep pages that play media from being suspended.

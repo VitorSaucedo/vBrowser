@@ -24,6 +24,8 @@ pub(super) enum Icon {
     Shield,
     /// Two overlapping windows: pop-ups.
     Popup,
+    /// A speaker with sound waves: the tab plays sound.
+    Speaker,
 }
 
 /// Paints `icon` centered on `center`, `size` logical pixels wide.
@@ -45,6 +47,7 @@ fn polylines(icon: Icon, center: Pos2, size: f32) -> Vec<Vec<Pos2>> {
         Icon::Close => cross(),
         Icon::Shield => shield(),
         Icon::Popup => popup(),
+        Icon::Speaker => speaker(),
     };
     design
         .into_iter()
@@ -73,6 +76,28 @@ fn cross() -> Vec<Vec<Vec2>> {
     vec![
         vec![vec2(-5.0, -5.0), vec2(5.0, 5.0)],
         vec![vec2(-5.0, 5.0), vec2(5.0, -5.0)],
+    ]
+}
+
+/// A speaker cone facing right, with two sound waves.
+fn speaker() -> Vec<Vec<Vec2>> {
+    let wave = |radius: f32| {
+        (-3..=3)
+            .map(|step| Vec2::angled(f32::from(step as i8) * 0.22) * radius + vec2(0.5, 0.0))
+            .collect()
+    };
+    vec![
+        vec![
+            vec2(-6.5, -2.0),
+            vec2(-4.0, -2.0),
+            vec2(-0.5, -5.5),
+            vec2(-0.5, 5.5),
+            vec2(-4.0, 2.0),
+            vec2(-6.5, 2.0),
+            vec2(-6.5, -2.0),
+        ],
+        wave(2.5),
+        wave(5.5),
     ]
 }
 

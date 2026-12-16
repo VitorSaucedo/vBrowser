@@ -1,0 +1,164 @@
+//! The values each setting can take, and their text form.
+
+/// The search used for address field text that is not an address.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SearchProvider {
+    /// Google (`busca_padrao`).
+    #[default]
+    Google,
+    /// DuckDuckGo.
+    DuckDuckGo,
+}
+
+/// Whether ads and trackers are blocked.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Blocking {
+    /// Block them (pillar 2: on by default).
+    #[default]
+    On,
+    /// Load everything; the filter engine is not even loaded.
+    Off,
+}
+
+/// Whether visited pages are added to the history.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum HistoryRecording {
+    /// Record visits, as browsers usually do.
+    #[default]
+    On,
+    /// Record nothing; what is already recorded stays until deleted.
+    Off,
+}
+
+/// Whether the filter lists are updated by download when they expire.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum FilterUpdates {
+    /// Check for new versions on the lists' own schedule (a few days).
+    #[default]
+    On,
+    /// Keep the lists in use until updated by hand or by a new version of
+    /// the browser.
+    Off,
+}
+
+/// Light or dark look, for the browser and for pages that offer both.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Appearance {
+    /// Follow the system's light or dark preference.
+    #[default]
+    System,
+    /// Always light.
+    Light,
+    /// Always dark.
+    Dark,
+}
+
+/// Minutes an inactive tab may stay unused before it is suspended, from 1 to
+/// 1440 (a day).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IdleMinutes(u16);
+
+impl IdleMinutes {
+    const MAX: u16 = 24 * 60;
+
+    /// `minutes` if it is in range.
+    pub fn new(minutes: u16) -> Option<Self> {
+        (1..=Self::MAX).contains(&minutes).then_some(Self(minutes))
+    }
+
+    /// The number of minutes.
+    pub fn get(self) -> u16 {
+        self.0
+    }
+}
+
+impl Default for IdleMinutes {
+    /// 20 minutes, as `vb_tabs::SuspensionPolicy::DEFAULT`.
+    fn default() -> Self {
+        Self(20)
+    }
+}
+
+/// Most tabs kept live (not suspended) at once, from 1 to 50.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LiveTabs(u8);
+
+impl LiveTabs {
+    const MAX: u8 = 50;
+
+    /// `tabs` if it is in range.
+    pub fn new(tabs: u8) -> Option<Self> {
+        (1..=Self::MAX).contains(&tabs).then_some(Self(tabs))
+    }
+
+    /// The number of tabs.
+    pub fn get(self) -> u8 {
+        self.0
+    }
+}
+
+impl Default for LiveTabs {
+    /// 6 tabs, sized for 4 GB machines, as `vb_tabs::SuspensionPolicy::DEFAULT`.
+    fn default() -> Self {
+        Self(6)
+    }
+}
+
+/// What the browser shows when it starts.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Startup {
+    /// A new tab, as if nothing had been open (pillar 2: off by default).
+    #[default]
+    NewTab,
+    /// The tabs open when it last closed, all but the active one suspended.
+    Restore,
+}
+
+pub(super) fn parse_search(value: &str) -> Option<SearchProvider> {
+    match value {
+        "google" => Some(SearchProvider::Google),
+        "duckduckgo" => Some(SearchProvider::DuckDuckGo),
+        _ => None,
+    }
+}
+
+pub(super) fn parse_blocking(value: &str) -> Option<Blocking> {
+    match value {
+        "on" => Some(Blocking::On),
+        "off" => Some(Blocking::Off),
+        _ => None,
+    }
+}
+
+pub(super) fn parse_history(value: &str) -> Option<HistoryRecording> {
+    match value {
+        "on" => Some(HistoryRecording::On),
+        "off" => Some(HistoryRecording::Off),
+        _ => None,
+    }
+}
+
+pub(super) fn parse_filter_updates(value: &str) -> Option<FilterUpdates> {
+    match value {
+        "on" => Some(FilterUpdates::On),
+        "off" => Some(FilterUpdates::Off),
+        _ => None,
+    }
+}
+
+pub(super) fn parse_appearance(value: &str) -> Option<Appearance> {
+    match value {
+        "system" => Some(Appearance::System),
+        "light" => Some(Appearance::Light),
+        "dark" => Some(Appearance::Dark),
+        _ => None,
+    }
+}
+
+pub(super) fn parse_startup(value: &str) -> Option<Startup> {
+    match value {
+        "new_tab" => Some(Startup::NewTab),
+        "restore" => Some(Startup::Restore),
+        _ => None,
+    }
+}

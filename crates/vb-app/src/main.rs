@@ -3,6 +3,7 @@
 mod appearance;
 mod browser_api;
 mod cli;
+mod favicons;
 mod file_picker;
 mod filters;
 mod fonts;
@@ -14,6 +15,7 @@ mod logging;
 mod pages;
 mod profile;
 mod running;
+mod session;
 mod settings;
 mod settings_api;
 mod shield;

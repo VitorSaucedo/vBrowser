@@ -34,6 +34,13 @@ impl Engine {
         }
     }
 
+    /// Reloads `page`, active or not (the tab menu).
+    pub fn reload_page(&self, page: PageId) {
+        if let Some(webview) = self.pages.get(page) {
+            webview.reload();
+        }
+    }
+
     /// Stops loading the active page, as `window.stop()` does: what the
     /// document still lacks (images, scripts, frames) is abandoned.
     ///

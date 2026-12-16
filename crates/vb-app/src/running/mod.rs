@@ -20,10 +20,12 @@ mod control;
 mod frame;
 mod gestures;
 mod page_events;
+mod tab_events;
 
 use crate::EngineWake;
 use crate::appearance;
 use crate::browser_api::BrowserApi;
+use crate::favicons::Favicons;
 use crate::file_picker::FilePicker;
 use crate::filters::{Filters, MakeWake};
 use crate::history::{self, History};
@@ -31,6 +33,7 @@ use crate::i18n::Strings;
 use crate::input::InputTranslator;
 use crate::pages::{self, BundledPages, SharedSearch};
 use crate::profile::Startup;
+use crate::session::Session;
 use crate::settings::{self, LiveSettings};
 use crate::settings_api::{SettingsApi, SettingsStore};
 use crate::shield::ShieldBlocker;
@@ -74,6 +77,10 @@ pub(crate) struct Running {
     popups_blocked: HashMap<PageId, u32>,
     /// The page in full screen, if any.
     full_screen: Option<page_events::PageFullScreen>,
+    /// The site icon of each tab.
+    favicons: Favicons,
+    /// The open tabs, saved for the next start when the settings ask.
+    session: Session,
     /// The system's light or dark preference, when it states one.
     system_scheme: Option<Scheme>,
     /// The scheme the browser and its pages use now.
@@ -143,6 +150,7 @@ impl Running {
         };
         let sites = SiteExceptions::new(database.clone(), shield.clone());
         let site_zooms = SiteZooms::load(database.clone());
+        let session = Session::new(database.clone(), startup.settings.startup);
         let history = History::new(database, Rc::clone(&store));
         let config = EngineConfig {
             size: surface_size(window.inner_size()),
@@ -197,6 +205,8 @@ impl Running {
             wheel_zoom: WheelZoom::default(),
             popups_blocked: HashMap::new(),
             full_screen: None,
+            favicons: Favicons::default(),
+            session,
             system_scheme: None,
             scheme: Scheme::Light,
             shown_title: None,
@@ -204,14 +214,19 @@ impl Running {
         };
         running.system_scheme = appearance::system_scheme(&running.window);
         running.apply_scheme(running.live.current().appearance);
-        if addresses.is_empty() {
+        let saved = running.session.saved();
+        let restored = running
+            .tabs
+            .restore(&mut running.engine, saved, Instant::now());
+        if addresses.is_empty() && !restored {
             running.open_tab();
         }
+        // Addresses given on the command line open after the restored tabs,
+        // the last one shown.
         for address in addresses {
             running.open_tab_at(address);
         }
-        let first = running.tabs.first();
-        if let Some(first) = first {
+        if !restored && let Some(first) = running.tabs.first() {
             running.activate_tab(first);
         }
         Ok(running)
@@ -233,6 +248,7 @@ impl Running {
             self.search = settings::search_engine(changed.search);
             self.tabs.set_policy(settings::suspension_policy(&changed));
             self.apply_scheme(changed.appearance);
+            self.session.set_startup(changed.startup);
         }
     }
 

@@ -71,6 +71,12 @@
 
       <section>
         <h2>{{settings_tabs}}</h2>
+        <fieldset>
+          <legend>{{settings_startup}}</legend>
+          <label class="choice"><input type="radio" name="startup" value="new_tab"> {{startup_new_tab}}</label>
+          <label class="choice"><input type="radio" name="startup" value="restore"> {{startup_restore}}</label>
+        </fieldset>
+        <p class="hint">{{settings_startup_hint}}</p>
         <label class="field" for="suspend_after_minutes">{{settings_suspend_after}}</label>
         <input class="number" id="suspend_after_minutes" name="suspend_after_minutes"
                type="number" min="1" max="1440" step="1" inputmode="numeric">
