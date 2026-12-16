@@ -1,5 +1,6 @@
 //! Vbrowser desktop binary: window, event loop and native UI.
 
+mod appearance;
 mod browser_api;
 mod cli;
 mod file_picker;

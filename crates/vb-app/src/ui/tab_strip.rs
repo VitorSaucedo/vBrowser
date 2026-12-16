@@ -4,7 +4,7 @@ use egui::text::{LayoutJob, TextWrapping};
 use egui::{CornerRadius, FontId, Rect, Sense, Stroke, StrokeKind, Vec2, pos2, vec2};
 use vb_engine::PageState;
 use vb_tabs::TabId;
-use vb_theme::{LIGHT, METRICS, TYPOGRAPHY};
+use vb_theme::{METRICS, TYPOGRAPHY};
 
 use super::icons::{self, ButtonSize, Icon};
 use super::style::{LINE_WIDTH, color};
@@ -76,21 +76,26 @@ pub(super) fn chip(
     let close = ui.interact(close_rect, close_id(tab.tab), Sense::click());
     let hovered = response.hovered() || close.hovered();
 
+    let palette = super::style::palette(ui.ctx());
     let painter = ui.painter();
     let radius = CornerRadius::same(METRICS.pill_radius);
-    let fill = if hovered { LIGHT.border } else { LIGHT.chip };
+    let fill = if hovered {
+        palette.border
+    } else {
+        palette.chip
+    };
     painter.rect_filled(rect, radius, color(fill));
     if response.has_focus() {
-        let ring = Stroke::new(LINE_WIDTH, color(LIGHT.accent));
+        let ring = Stroke::new(LINE_WIDTH, color(palette.accent));
         painter.rect_stroke(rect, radius, ring, StrokeKind::Inside);
     }
 
     let text = label(tab.state.as_ref());
     let text = text.as_deref().unwrap_or(strings.get(Text::Untitled));
     let ink = color(if hovered {
-        LIGHT.text
+        palette.text
     } else {
-        LIGHT.text_muted
+        palette.text_muted
     });
     let left = rect.left() + f32::from(METRICS.field_padding);
     let right = close_rect.left() - ui.spacing().item_spacing.x / 2.0;
@@ -109,10 +114,10 @@ pub(super) fn chip(
             painter.circle_filled(
                 close_center,
                 ButtonSize::SMALL.side / 2.0,
-                color(LIGHT.chip),
+                color(palette.chip),
             );
         }
-        let stroke = Stroke::new(METRICS.icon_stroke, color(LIGHT.text));
+        let stroke = Stroke::new(METRICS.icon_stroke, color(palette.text));
         icons::paint(
             painter,
             Icon::Close,

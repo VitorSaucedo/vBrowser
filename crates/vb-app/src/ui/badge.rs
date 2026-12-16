@@ -6,10 +6,10 @@ use std::sync::Arc;
 use egui::text::LayoutJob;
 use egui::{FontId, Galley, Popup, Pos2, RichText, Sense, Stroke, vec2};
 use vb_storage::Blocking;
-use vb_theme::{LIGHT, METRICS, TYPOGRAPHY};
+use vb_theme::{METRICS, TYPOGRAPHY};
 
 use super::icons::{self, Icon};
-use super::style::color;
+use super::style::{self, color};
 use super::{Action, SiteBlocking, SiteBlockingState};
 use crate::i18n::{Strings, Text};
 
@@ -35,12 +35,13 @@ impl Badge {
         if site.is_none() && blocked == 0 {
             return None;
         }
+        let palette = style::palette(ui.ctx());
         let on = site.is_none_or(|site| site.state == SiteBlockingState::On);
         let count = (on && blocked > 0).then(|| {
             let job = LayoutJob::simple_singleline(
                 blocked.to_string(),
                 FontId::proportional(TYPOGRAPHY.small_size),
-                color(LIGHT.text_muted),
+                color(palette.text_muted),
             );
             ui.fonts_mut(|fonts| fonts.layout_job(job))
         });
@@ -70,8 +71,9 @@ impl Badge {
             Sense::hover()
         };
         let (rect, response) = ui.allocate_exact_size(size, sense);
+        let palette = style::palette(ui.ctx());
         let painter = ui.painter();
-        let ink = color(LIGHT.text_muted);
+        let ink = color(palette.text_muted);
         let icon_center = Pos2::new(rect.left() + ICON_SIZE / 2.0, rect.center().y);
         let stroke = Stroke::new(METRICS.icon_stroke * 0.8, ink);
         icons::paint(painter, Icon::Shield, icon_center, ICON_SIZE, stroke);

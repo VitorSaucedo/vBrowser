@@ -6,10 +6,12 @@ use std::time::Instant;
 use vb_engine::{
     ControlAnswer, ControlChange, ControlKind, EngineEvent, PageControl, PageState, WebAddress,
 };
-use vb_storage::Blocking;
+use vb_storage::{Appearance, Blocking};
 use vb_tabs::TabId;
+use vb_theme::Scheme;
 
 use super::{APP_NAME, Running};
+use crate::appearance;
 use crate::file_picker;
 use crate::history;
 use crate::i18n::Text;
@@ -181,5 +183,26 @@ impl Running {
             SiteBlockingState::On
         };
         Some(SiteBlocking { site, state })
+    }
+
+    /// Uses the light or dark scheme `choice` calls for, in the UI and pages.
+    pub(super) fn apply_scheme(&mut self, choice: Appearance) {
+        let scheme = appearance::scheme(choice, self.system_scheme);
+        self.ui.set_scheme(scheme);
+        self.engine.set_scheme(scheme);
+        if scheme != self.scheme {
+            tracing::debug!(?choice, system = ?self.system_scheme, ?scheme, "color scheme changed");
+            self.scheme = scheme;
+            self.window.request_redraw();
+        }
+    }
+
+    /// Takes in the system's preference, which matters if the user chose to
+    /// follow it.
+    pub(super) fn follow_system_scheme(&mut self, system: Option<Scheme>) {
+        if system != self.system_scheme {
+            self.system_scheme = system;
+            self.apply_scheme(self.live.current().appearance);
+        }
     }
 }

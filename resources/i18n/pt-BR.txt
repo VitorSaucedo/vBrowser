@@ -98,3 +98,11 @@ menu_select_all = Selecionar tudo
 file_picker_title = Escolher arquivo para enviar
 file_picker_filter = Arquivos aceitos pela página
 color_picker_title = Escolher cor
+
+# Aparência (tema claro ou escuro)
+settings_appearance = Aparência
+settings_appearance_theme = Tema
+appearance_system = Igual ao sistema
+appearance_light = Claro
+appearance_dark = Escuro
+settings_appearance_hint = Vale para o Vbrowser e para os sites que têm versão clara e escura.

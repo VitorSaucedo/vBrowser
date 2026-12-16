@@ -8,11 +8,11 @@ use egui::{
 };
 use vb_engine::LoadState;
 use vb_tabs::TabId;
-use vb_theme::{LIGHT, METRICS, TYPOGRAPHY};
+use vb_theme::{METRICS, Palette, TYPOGRAPHY};
 
 use super::badge::Badge;
 use super::icons::{self, ButtonSize, Icon};
-use super::style::{LINE_WIDTH, color};
+use super::style::{self, LINE_WIDTH, color};
 use super::{Action, TabInfo};
 use crate::i18n::{Strings, Text};
 use crate::pages;
@@ -73,9 +73,14 @@ impl AddressField {
 
         let id = Id::new("address_field");
         let focused = ui.memory(|memory| memory.has_focus(id));
-        let outline = if focused { LIGHT.accent } else { LIGHT.border };
+        let palette = style::palette(ui.ctx());
+        let outline = if focused {
+            palette.accent
+        } else {
+            palette.border
+        };
         let frame = Frame::NONE
-            .fill(color(LIGHT.surface))
+            .fill(color(palette.surface))
             .stroke(Stroke::new(LINE_WIDTH, color(outline)))
             .corner_radius(CornerRadius::same(METRICS.pill_radius))
             .inner_margin(Margin {
@@ -100,8 +105,12 @@ impl AddressField {
                         badge.show(ui, strings, actions);
                     }
                     if loading {
-                        ui.add(Spinner::new().size(SPINNER_SIZE).color(color(LIGHT.accent)))
-                            .on_hover_text(strings.get(Text::Loading));
+                        ui.add(
+                            Spinner::new()
+                                .size(SPINNER_SIZE)
+                                .color(color(palette.accent)),
+                        )
+                        .on_hover_text(strings.get(Text::Loading));
                     }
                     let close = strings.get(Text::CloseTab);
                     if icons::button(ui, Icon::Close, true, close, ButtonSize::SMALL).clicked() {
@@ -129,7 +138,7 @@ impl AddressField {
         let spinner = if loading { SPINNER_SIZE + spacing } else { 0.0 };
         let trailing = ButtonSize::SMALL.side + spacing + spinner + badge_width;
         let mut layouter = |ui: &egui::Ui, text: &dyn TextBuffer, wrap_width: f32| {
-            let mut job = address_layout(text.as_str());
+            let mut job = address_layout(text.as_str(), style::palette(ui.ctx()));
             job.wrap.max_width = wrap_width;
             ui.fonts_mut(|fonts| fonts.layout_job(job))
         };
@@ -182,16 +191,16 @@ fn split_scheme(address: &str) -> (&str, &str) {
 }
 
 /// Address text with a muted scheme and the rest in the main text color.
-fn address_layout(address: &str) -> LayoutJob {
+fn address_layout(address: &str, palette: &Palette) -> LayoutJob {
     let font = FontId::proportional(TYPOGRAPHY.body_size);
     let (scheme, rest) = split_scheme(address);
     let mut job = LayoutJob::default();
     job.append(
         scheme,
         0.0,
-        TextFormat::simple(font.clone(), color(LIGHT.text_muted)),
+        TextFormat::simple(font.clone(), color(palette.text_muted)),
     );
-    job.append(rest, 0.0, TextFormat::simple(font, color(LIGHT.text)));
+    job.append(rest, 0.0, TextFormat::simple(font, color(palette.text)));
     job
 }
 
@@ -218,7 +227,7 @@ mod tests {
 
     #[test]
     fn layout_keeps_every_character() {
-        let job = address_layout("https://ação.br");
+        let job = address_layout("https://ação.br", &vb_theme::LIGHT);
         assert_eq!(job.text, "https://ação.br");
         assert_eq!(job.sections.len(), 2);
     }

@@ -9,6 +9,7 @@ use vb_engine::{
     WebAddress,
 };
 use vb_storage::Blocking;
+use vb_theme::Scheme;
 use winit::dpi::PhysicalSize;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
@@ -17,6 +18,7 @@ use winit::window::{Window, WindowId};
 mod control;
 
 use crate::EngineWake;
+use crate::appearance;
 use crate::browser_api::BrowserApi;
 use crate::file_picker::FilePicker;
 use crate::filters::{Filters, MakeWake};
@@ -59,6 +61,10 @@ pub(crate) struct Running {
     filters: Filters,
     /// Native file pickers for uploads.
     files: FilePicker,
+    /// The system's light or dark preference, when it states one.
+    system_scheme: Option<Scheme>,
+    /// The scheme the browser and its pages use now.
+    scheme: Scheme,
     /// Page title currently shown in the window title, to avoid redundant updates.
     shown_title: Option<String>,
     /// The last tab was closed; the window should close.
@@ -173,9 +179,13 @@ impl Running {
             sites,
             filters,
             files,
+            system_scheme: None,
+            scheme: Scheme::Light,
             shown_title: None,
             exit_requested: false,
         };
+        running.system_scheme = appearance::system_scheme(&running.window);
+        running.apply_scheme(running.live.current().appearance);
         if addresses.is_empty() {
             running.open_tab();
         }
@@ -204,6 +214,7 @@ impl Running {
         if let Some(changed) = self.live.take_change() {
             self.search = settings::search_engine(changed.search);
             self.tabs.set_policy(settings::suspension_policy(&changed));
+            self.apply_scheme(changed.appearance);
         }
     }
 
@@ -271,7 +282,16 @@ impl Running {
         }
 
         match event {
-            WindowEvent::Focused(focused) => self.engine.set_focused(*focused),
+            WindowEvent::Focused(focused) => {
+                self.engine.set_focused(*focused);
+                // The desktop may have switched light/dark meanwhile.
+                if *focused {
+                    self.follow_system_scheme(appearance::system_scheme(&self.window));
+                }
+            }
+            WindowEvent::ThemeChanged(theme) => {
+                self.follow_system_scheme(Some(appearance::from_winit(*theme)));
+            }
             WindowEvent::Resized(size) => {
                 self.engine.resize_window(surface_size(*size));
                 self.window.request_redraw();

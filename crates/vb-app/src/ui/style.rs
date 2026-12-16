@@ -6,40 +6,65 @@ use egui::{
     Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Stroke, TextStyle, Theme,
     Visuals,
 };
-use vb_theme::{LIGHT, METRICS, Palette, Rgb, TYPOGRAPHY};
+use vb_theme::{METRICS, Palette, Rgb, Scheme, TYPOGRAPHY};
 
 /// Width of borders and focus rings, in logical pixels.
 pub(super) const LINE_WIDTH: f32 = 1.0;
 
-/// Forces the light theme (the only palette so far) and styles every widget with it.
+/// Styles every widget with both palettes, starting light.
 pub(crate) fn apply(ctx: &egui::Context) {
     ctx.set_fonts(fonts());
-    ctx.set_theme(Theme::Light);
-    ctx.set_visuals_of(Theme::Light, visuals(&LIGHT));
-    ctx.style_mut_of(Theme::Light, |style| {
-        style.spacing.item_spacing = egui::vec2(METRICS.spacing, METRICS.spacing);
-        style.spacing.interact_size.y = METRICS.control_height;
-        style.text_styles = [
-            (TextStyle::Body, FontId::proportional(TYPOGRAPHY.body_size)),
-            (
-                TextStyle::Button,
-                FontId::proportional(TYPOGRAPHY.body_size),
-            ),
-            (
-                TextStyle::Small,
-                FontId::proportional(TYPOGRAPHY.small_size),
-            ),
-            (
-                TextStyle::Monospace,
-                FontId::monospace(TYPOGRAPHY.body_size),
-            ),
-            (
-                TextStyle::Heading,
-                FontId::proportional(TYPOGRAPHY.heading_size),
-            ),
-        ]
-        .into();
-    });
+    for scheme in [Scheme::Light, Scheme::Dark] {
+        let theme = egui_theme(scheme);
+        ctx.set_visuals_of(theme, visuals(scheme));
+        ctx.style_mut_of(theme, sizes);
+    }
+    set_scheme(ctx, Scheme::Light);
+}
+
+/// Switches the UI to the light or dark palette.
+pub(crate) fn set_scheme(ctx: &egui::Context, scheme: Scheme) {
+    ctx.set_theme(egui_theme(scheme));
+}
+
+/// The palette the UI is drawn with now.
+pub(crate) fn palette(ctx: &egui::Context) -> &'static Palette {
+    match ctx.theme() {
+        Theme::Light => Scheme::Light.palette(),
+        Theme::Dark => Scheme::Dark.palette(),
+    }
+}
+
+fn egui_theme(scheme: Scheme) -> Theme {
+    match scheme {
+        Scheme::Light => Theme::Light,
+        Scheme::Dark => Theme::Dark,
+    }
+}
+
+fn sizes(style: &mut egui::Style) {
+    style.spacing.item_spacing = egui::vec2(METRICS.spacing, METRICS.spacing);
+    style.spacing.interact_size.y = METRICS.control_height;
+    style.text_styles = [
+        (TextStyle::Body, FontId::proportional(TYPOGRAPHY.body_size)),
+        (
+            TextStyle::Button,
+            FontId::proportional(TYPOGRAPHY.body_size),
+        ),
+        (
+            TextStyle::Small,
+            FontId::proportional(TYPOGRAPHY.small_size),
+        ),
+        (
+            TextStyle::Monospace,
+            FontId::monospace(TYPOGRAPHY.body_size),
+        ),
+        (
+            TextStyle::Heading,
+            FontId::proportional(TYPOGRAPHY.heading_size),
+        ),
+    ]
+    .into();
 }
 
 /// Inter first; egui's bundled fonts stay as fallback for glyphs Inter lacks.
@@ -57,8 +82,12 @@ fn fonts() -> FontDefinitions {
     fonts
 }
 
-fn visuals(palette: &Palette) -> Visuals {
-    let mut visuals = Visuals::light();
+fn visuals(scheme: Scheme) -> Visuals {
+    let palette = scheme.palette();
+    let mut visuals = match scheme {
+        Scheme::Light => Visuals::light(),
+        Scheme::Dark => Visuals::dark(),
+    };
 
     visuals.panel_fill = color(palette.background);
     visuals.window_fill = color(palette.surface);

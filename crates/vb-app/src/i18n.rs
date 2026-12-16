@@ -95,10 +95,16 @@ pub(crate) enum Text {
     FilePickerTitle,
     FilePickerFilter,
     ColorPickerTitle,
+    SettingsAppearance,
+    SettingsAppearanceTheme,
+    AppearanceSystem,
+    AppearanceLight,
+    AppearanceDark,
+    SettingsAppearanceHint,
 }
 
 impl Text {
-    const ALL: [Self; 85] = [
+    const ALL: [Self; 91] = [
         Self::Back,
         Self::Forward,
         Self::Reload,
@@ -184,6 +190,12 @@ impl Text {
         Self::FilePickerTitle,
         Self::FilePickerFilter,
         Self::ColorPickerTitle,
+        Self::SettingsAppearance,
+        Self::SettingsAppearanceTheme,
+        Self::AppearanceSystem,
+        Self::AppearanceLight,
+        Self::AppearanceDark,
+        Self::SettingsAppearanceHint,
     ];
 
     fn key(self) -> &'static str {
@@ -273,6 +285,12 @@ impl Text {
             Self::FilePickerTitle => "file_picker_title",
             Self::FilePickerFilter => "file_picker_filter",
             Self::ColorPickerTitle => "color_picker_title",
+            Self::SettingsAppearance => "settings_appearance",
+            Self::SettingsAppearanceTheme => "settings_appearance_theme",
+            Self::AppearanceSystem => "appearance_system",
+            Self::AppearanceLight => "appearance_light",
+            Self::AppearanceDark => "appearance_dark",
+            Self::SettingsAppearanceHint => "settings_appearance_hint",
         }
     }
 

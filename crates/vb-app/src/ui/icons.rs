@@ -6,9 +6,9 @@
 use std::f32::consts::PI;
 
 use egui::{Color32, Painter, Pos2, Response, Sense, Stroke, Vec2, vec2};
-use vb_theme::{LIGHT, METRICS};
+use vb_theme::METRICS;
 
-use super::style::{LINE_WIDTH, color};
+use super::style::{self, LINE_WIDTH, color};
 
 /// Side of the design box every icon is drawn in.
 const DESIGN_SIZE: f32 = 16.0;
@@ -160,24 +160,25 @@ pub(super) fn button(
         Sense::hover()
     };
     let (rect, response) = ui.allocate_exact_size(vec2(size.side, size.side), sense);
+    let palette = style::palette(ui.ctx());
     let painter = ui.painter();
     let center = rect.center();
     let radius = size.side / 2.0;
 
     if enabled && response.is_pointer_button_down_on() {
-        painter.circle_filled(center, radius, color(LIGHT.border));
+        painter.circle_filled(center, radius, color(palette.border));
     } else if enabled && response.hovered() {
-        painter.circle_filled(center, radius, color(LIGHT.chip));
+        painter.circle_filled(center, radius, color(palette.chip));
     }
     if response.has_focus() {
-        let ring = Stroke::new(LINE_WIDTH, color(LIGHT.accent));
+        let ring = Stroke::new(LINE_WIDTH, color(palette.accent));
         painter.circle_stroke(center, radius - LINE_WIDTH, ring);
     }
 
     let ink = if enabled {
-        color(LIGHT.text)
+        color(palette.text)
     } else {
-        disabled(color(LIGHT.text_muted))
+        disabled(color(palette.text_muted))
     };
     paint(
         painter,
