@@ -89,6 +89,7 @@ impl Engine {
             Rc::clone(&blocker) as Rc<dyn RequestFilter>,
             blocker,
             Rc::new(api),
+            crate::user_styles::manager(&servo),
             Box::new(request_redraw),
         ));
         Ok(Self {
@@ -131,6 +132,7 @@ impl Engine {
         let delegate: Rc<dyn WebViewDelegate> = self.pages.clone();
         let webview = WebViewBuilder::new(&self.servo, self.pages.page_context())
             .url(url)
+            .user_content_manager(self.pages.user_content())
             .hidpi_scale_factor(Scale::new(self.pages.scale().get()))
             .delegate(delegate)
             .build();

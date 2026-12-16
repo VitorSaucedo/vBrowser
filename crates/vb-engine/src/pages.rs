@@ -9,7 +9,8 @@ use euclid::Scale;
 use servo::{
     ConsoleLogLevel, CreateNewWebViewRequest, Cursor, EmbedderControl, EmbedderControlId,
     LoadStatus, MediaSessionEvent, MediaSessionPlaybackState, RenderingContext, Theme,
-    WebResourceLoad, WebResourceResponse, WebView, WebViewDelegate, WebViewId,
+    UserContentManager, WebResourceLoad, WebResourceResponse, WebView, WebViewDelegate,
+    WebViewId,
 };
 use url::Url;
 use vb_theme::Scheme;
@@ -42,6 +43,8 @@ pub(crate) struct Pages {
     /// reported. Guards internal pages (see `api`).
     documents: RefCell<HashMap<WebViewId, Url>>,
     api: Rc<dyn InternalApi>,
+    /// The browser's user styles, shared by every page.
+    user_content: Rc<UserContentManager>,
     request_redraw: Box<dyn Fn()>,
 }
 
@@ -52,6 +55,7 @@ impl Pages {
         filter: Rc<dyn RequestFilter>,
         hider: Rc<dyn ElementHider>,
         api: Rc<dyn InternalApi>,
+        user_content: Rc<UserContentManager>,
         request_redraw: Box<dyn Fn()>,
     ) -> Self {
         Self {
@@ -66,6 +70,7 @@ impl Pages {
             blocked: RefCell::default(),
             documents: RefCell::default(),
             api,
+            user_content,
             request_redraw,
         }
     }
@@ -101,6 +106,11 @@ impl Pages {
 
     pub(crate) fn page_context(&self) -> Rc<dyn RenderingContext> {
         self.page_context.clone()
+    }
+
+    /// The user styles every page gets (see `user_styles`).
+    pub(crate) fn user_content(&self) -> Rc<UserContentManager> {
+        Rc::clone(&self.user_content)
     }
 
     pub(crate) fn scale(&self) -> ScaleFactor {
@@ -321,6 +331,7 @@ impl WebViewDelegate for Pages {
     fn request_create_new(&self, parent: WebView, request: CreateNewWebViewRequest) {
         let webview = request
             .builder(self.page_context())
+            .user_content_manager(self.user_content())
             .hidpi_scale_factor(Scale::new(self.scale().get()))
             .delegate(parent.delegate())
             .build();
