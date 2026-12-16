@@ -17,8 +17,10 @@ async function call(endpoint, method) {
 
 /** Shows `settings` (key to text value) in the form. */
 function show(settings) {
-  for (const radio of form.querySelectorAll('input[name="search"]')) {
-    radio.checked = radio.value === settings.search;
+  for (const name of ["search", "appearance"]) {
+    for (const radio of form.querySelectorAll(`input[name="${name}"]`)) {
+      radio.checked = radio.value === settings[name];
+    }
   }
   for (const name of ["blocking", "history", "filter_updates"]) {
     form.elements.namedItem(name).checked = settings[name] === "on";

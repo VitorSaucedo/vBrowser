@@ -8,7 +8,7 @@ use egui::{
 use vb_engine::{
     ControlAnswer, ControlKind, DialogKind, MenuItem, SelectEntry, SelectList, ViewportRect,
 };
-use vb_theme::{LIGHT, METRICS};
+use vb_theme::METRICS;
 
 use super::{Open, PageView, State, Step, menu_label, message_text, place_below, step, toggle};
 use crate::i18n::{Strings, Text};
@@ -64,7 +64,7 @@ fn scrim(ctx: &Context, view: PageView, dim: bool) -> bool {
         .show(ctx, |ui| {
             let response = ui.allocate_rect(view.rect, Sense::click());
             if dim {
-                let shade = style::color(LIGHT.text).gamma_multiply(0.25);
+                let shade = style::color(style::palette(ui.ctx()).text).gamma_multiply(0.25);
                 ui.painter().rect_filled(view.rect, 0.0, shade);
             }
             response.clicked() || response.secondary_clicked()

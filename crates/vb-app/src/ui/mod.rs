@@ -23,7 +23,7 @@ use vb_engine::{
 };
 use vb_storage::{Blocking, Site};
 use vb_tabs::TabId;
-use vb_theme::{LIGHT, METRICS};
+use vb_theme::METRICS;
 use winit::event::WindowEvent;
 use winit::event_loop::ActiveEventLoop;
 use winit::window::Window;
@@ -178,6 +178,11 @@ impl Ui {
         self.page_blocked
     }
 
+    /// Draws the UI with the light or dark palette.
+    pub(crate) fn set_scheme(&self, scheme: vb_theme::Scheme) {
+        style::set_scheme(&self.egui.egui_ctx, scheme);
+    }
+
     /// Follows a page control shown or withdrawn by the engine.
     pub(crate) fn apply_control(&mut self, change: ControlChange) {
         self.controls.apply(change);
@@ -237,7 +242,10 @@ impl Ui {
                 .show_inside(ui, |ui| toolbar.show(ui, chrome, strings, &mut actions));
             // Hairline between the bar and the page.
             let bar_rect = bar.response.rect;
-            let border = Stroke::new(style::LINE_WIDTH, style::color(LIGHT.border));
+            let border = Stroke::new(
+                style::LINE_WIDTH,
+                style::color(style::palette(ui.ctx()).border),
+            );
             ui.painter()
                 .hline(bar_rect.x_range(), bar_rect.bottom() - 0.5, border);
 

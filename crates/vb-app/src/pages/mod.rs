@@ -8,7 +8,6 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use vb_engine::{InternalPages, InternalResource, SearchEngine};
-use vb_theme::LIGHT;
 
 use crate::fonts;
 use crate::i18n::Strings;
@@ -109,7 +108,7 @@ impl BundledPages {
             new_tab_html,
             settings_html: template::render(SETTINGS_HTML, |key| strings.lookup(key))?,
             history_html: template::render(HISTORY_HTML, |key| strings.lookup(key))?,
-            theme_css: theme_css::theme_css(&LIGHT),
+            theme_css: theme_css::theme_css(),
             search,
         })
     }

@@ -15,7 +15,7 @@ pub use filter_lists::StoredList;
 pub use history::{HistoryQuery, Timestamp, Visit, VisitId};
 pub use profile::{Os, Profile, ProfileError};
 pub use settings::{
-    Blocking, FilterUpdates, HistoryRecording, IdleMinutes, LiveTabs, SearchProvider, SettingError,
-    Settings,
+    Appearance, Blocking, FilterUpdates, HistoryRecording, IdleMinutes, LiveTabs, SearchProvider,
+    SettingError, Settings,
 };
 pub use sites::Site;

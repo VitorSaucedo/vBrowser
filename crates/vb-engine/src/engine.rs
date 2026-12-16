@@ -338,6 +338,13 @@ impl Engine {
         }
     }
 
+    /// Tells pages whether the browser is light or dark, so those that offer
+    /// both (`prefers-color-scheme`) follow it. Applies to open pages and to
+    /// pages opened later.
+    pub fn set_scheme(&self, scheme: vb_theme::Scheme) {
+        self.pages.set_scheme(scheme);
+    }
+
     /// Follows a change in the window's HiDPI scale factor, for every page.
     pub fn set_scale_factor(&self, scale: ScaleFactor) {
         self.pages.set_scale(scale);

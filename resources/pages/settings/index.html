@@ -26,6 +26,17 @@
       </section>
 
       <section>
+        <h2>{{settings_appearance}}</h2>
+        <fieldset>
+          <legend>{{settings_appearance_theme}}</legend>
+          <label class="choice"><input type="radio" name="appearance" value="system"> {{appearance_system}}</label>
+          <label class="choice"><input type="radio" name="appearance" value="light"> {{appearance_light}}</label>
+          <label class="choice"><input type="radio" name="appearance" value="dark"> {{appearance_dark}}</label>
+        </fieldset>
+        <p class="hint">{{settings_appearance_hint}}</p>
+      </section>
+
+      <section>
         <h2>{{settings_privacy}}</h2>
         <label class="choice"><input type="checkbox" name="blocking"> {{settings_blocking}}</label>
         <p class="hint">{{settings_blocking_hint}}</p>
