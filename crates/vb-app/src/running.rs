@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::Context as _;
 use vb_engine::{
-    Engine, EngineConfig, EngineEvent, EngineWaker, PageState, ScaleFactor, SearchEngine,
+    Engine, EngineConfig, EngineEvent, EngineWaker, NoApi, PageState, ScaleFactor, SearchEngine,
     SurfaceSize, WebAddress,
 };
 use vb_shield::Shield;
@@ -96,6 +96,7 @@ impl Running {
             waker,
             internal_pages,
             shield,
+            NoApi,
             move || redraw_target.request_redraw(),
         )
         .context("could not start the engine")?;

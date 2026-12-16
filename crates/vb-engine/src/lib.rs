@@ -3,6 +3,7 @@
 //! Every other crate uses the types exported here instead of Servo's own, so a
 //! Servo API change only touches this crate (ARQ-01).
 
+mod api;
 mod config;
 mod cosmetic;
 mod engine;
@@ -17,6 +18,7 @@ mod rendering;
 mod types;
 mod waker;
 
+pub use api::{ApiCall, ApiMethod, ApiReply, InternalApi, NoApi};
 pub use config::{EngineConfig, WebStorage};
 pub use cosmetic::{ElementHider, PageClasses};
 pub use engine::Engine;

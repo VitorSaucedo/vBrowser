@@ -5,6 +5,8 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use euclid::Scale;
+use http::header::{CACHE_CONTROL, CONTENT_TYPE};
+use http::{HeaderMap, HeaderValue, StatusCode};
 use servo::{
     ConsoleLogLevel, CreateNewWebViewRequest, LoadStatus, MediaSessionEvent,
     MediaSessionPlaybackState, RenderingContext, WebResourceLoad, WebResourceResponse, WebView,
@@ -12,6 +14,7 @@ use servo::{
 };
 use url::Url;
 
+use crate::api::{self, Access, ApiReply, InternalApi, Requested};
 use crate::cosmetic::{Cosmetics, ElementHider};
 use crate::filter::{self, FilterDecision, RequestFilter, ResourceRequest};
 use crate::{EngineEvent, PageId, ScaleFactor};
@@ -29,6 +32,10 @@ pub(crate) struct Pages {
     cosmetics: Cosmetics,
     /// Requests blocked per page since its last navigation started.
     blocked: RefCell<HashMap<WebViewId, u32>>,
+    /// Each page's latest document: the last address it navigated to or
+    /// reported. Guards internal pages (see `api`).
+    documents: RefCell<HashMap<WebViewId, Url>>,
+    api: Rc<dyn InternalApi>,
     request_redraw: Box<dyn Fn()>,
 }
 
@@ -38,6 +45,7 @@ impl Pages {
         scale: ScaleFactor,
         filter: Rc<dyn RequestFilter>,
         hider: Rc<dyn ElementHider>,
+        api: Rc<dyn InternalApi>,
         request_redraw: Box<dyn Fn()>,
     ) -> Self {
         Self {
@@ -48,7 +56,38 @@ impl Pages {
             filter,
             cosmetics: Cosmetics::new(hider),
             blocked: RefCell::default(),
+            documents: RefCell::default(),
+            api,
             request_redraw,
+        }
+    }
+
+    /// Lets an internal request load, answers an API call, or refuses it.
+    fn load_internal(&self, webview: &WebView, load: WebResourceLoad) {
+        let request = load.request();
+        let shown = webview.url();
+        let reply = {
+            let documents = self.documents.borrow();
+            let access = api::access(Requested {
+                url: request.url.as_url(),
+                method: &request.method,
+                main_frame: request.is_for_main_frame,
+                shown: shown.as_ref(),
+                document: documents.get(&webview.id()),
+            });
+            match access {
+                Access::Web | Access::Allow => return,
+                Access::Deny => None,
+                Access::Api(call) => Some(self.api.call(&call)),
+            }
+        };
+        let url = request.url.as_url().clone();
+        match reply {
+            Some(reply) => respond(load, url, reply),
+            None => {
+                tracing::debug!("refused a web page's request for internal content");
+                load.intercept(WebResourceResponse::new(url)).cancel();
+            }
         }
     }
 
@@ -121,7 +160,8 @@ impl WebViewDelegate for Pages {
         (self.request_redraw)();
     }
 
-    fn notify_url_changed(&self, _webview: WebView, _url: Url) {
+    fn notify_url_changed(&self, webview: WebView, url: Url) {
+        self.documents.borrow_mut().insert(webview.id(), url);
         (self.request_redraw)();
     }
 
@@ -142,6 +182,15 @@ impl WebViewDelegate for Pages {
     fn load_web_resource(&self, webview: WebView, load: WebResourceLoad) {
         let request = load.request();
         let url = request.url.as_url();
+        if request.is_for_main_frame {
+            self.documents
+                .borrow_mut()
+                .insert(webview.id(), url.clone());
+        }
+        if url.scheme() == crate::INTERNAL_SCHEME {
+            self.load_internal(&webview, load);
+            return;
+        }
         let Some(kind) = filter::kind_of(request.destination.as_str(), url) else {
             return;
         };
@@ -199,6 +248,7 @@ impl WebViewDelegate for Pages {
 
     /// The page closed itself (`window.close()`); the app decides what to show next.
     fn notify_closed(&self, webview: WebView) {
+        self.documents.borrow_mut().remove(&webview.id());
         self.report(EngineEvent::PageClosed(PageId(webview.id())));
     }
 
@@ -211,4 +261,26 @@ impl WebViewDelegate for Pages {
             });
         }
     }
+}
+
+/// Sends an API reply. Never cached: the state behind it changes.
+fn respond(load: WebResourceLoad, url: Url, reply: ApiReply) {
+    let (status, body) = match reply {
+        ApiReply::Json(json) => (StatusCode::OK, json.into_bytes()),
+        ApiReply::BadRequest => (StatusCode::BAD_REQUEST, Vec::new()),
+        ApiReply::NotFound => (StatusCode::NOT_FOUND, Vec::new()),
+    };
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        CONTENT_TYPE,
+        HeaderValue::from_static("application/json; charset=utf-8"),
+    );
+    headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    let response = WebResourceResponse::new(url)
+        .status_code(status)
+        .status_message(status.canonical_reason().unwrap_or("").into())
+        .headers(headers);
+    let mut intercepted = load.intercept(response);
+    intercepted.send_body_data(body);
+    intercepted.finish();
 }
