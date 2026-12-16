@@ -39,6 +39,26 @@
       </section>
 
       <section>
+        <h2>{{settings_filters}}</h2>
+        <ul id="filter-lists" class="sites lists"
+            data-version="{{settings_filter_version}}"
+            data-checked="{{settings_filter_checked}}"
+            data-never="{{settings_filter_never}}"
+            data-updated="{{settings_filter_updated}}"
+            data-unchanged="{{settings_filter_unchanged}}"
+            data-failed="{{settings_filter_failed}}"></ul>
+        <p id="filter-source" class="hint"
+           data-bundled="{{settings_filter_bundled}}"
+           data-downloaded="{{settings_filter_downloaded}}"
+           data-unavailable="{{settings_filter_unavailable}}"></p>
+        <button type="button" id="update-filters" class="action"
+                data-idle="{{settings_filter_update_now}}"
+                data-checking="{{settings_filter_checking}}">{{settings_filter_update_now}}</button>
+        <label class="choice"><input type="checkbox" name="filter_updates"> {{settings_filter_updates}}</label>
+        <p class="hint">{{settings_filter_updates_hint}}</p>
+      </section>
+
+      <section>
         <h2>{{settings_tabs}}</h2>
         <label class="field" for="suspend_after_minutes">{{settings_suspend_after}}</label>
         <input class="number" id="suspend_after_minutes" name="suspend_after_minutes"

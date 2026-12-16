@@ -20,6 +20,9 @@ pub(crate) struct Startup {
     /// Where settings changes are saved; `None` when there is no usable
     /// profile, so changes last until the browser closes.
     pub(crate) database: Option<Database>,
+    /// Where downloaded filter lists are kept; `None` without a usable
+    /// profile and database, so the bundled lists stay in use.
+    pub(crate) filters_dir: Option<PathBuf>,
     /// What happened, to log once Servo has installed the logger.
     pub(crate) report: Report,
 }
@@ -108,10 +111,15 @@ fn open_with(mode: ProfileMode, locate: impl FnOnce() -> Result<PathBuf, Profile
             (Settings::default(), None, SettingsOutcome::Defaults),
         ),
     };
+    let filters_dir = match (&profile, &database) {
+        (ProfileOutcome::Opened(opened), Some(_)) => Some(opened.filters_dir()),
+        _ => None,
+    };
     Startup {
         storage,
         settings,
         database,
+        filters_dir,
         report: Report {
             profile,
             settings: settings_outcome,
@@ -168,6 +176,7 @@ mod tests {
         assert_eq!(startup.storage, WebStorage::Temporary);
         assert_eq!(startup.settings, Settings::default());
         assert!(startup.database.is_none());
+        assert!(startup.filters_dir.is_none());
         assert!(matches!(startup.report.profile, ProfileOutcome::Temporary));
     }
 
@@ -184,6 +193,7 @@ mod tests {
             startup.report.settings,
             SettingsOutcome::Loaded { .. }
         ));
+        assert_eq!(startup.filters_dir, Some(scratch.0.join("filters")));
     }
 
     #[test]
@@ -215,6 +225,7 @@ mod tests {
             startup.database.is_none(),
             "an unreadable file is never overwritten"
         );
+        assert!(startup.filters_dir.is_none(), "nowhere to record lists");
         assert!(matches!(
             startup.report.settings,
             SettingsOutcome::Failed(_)

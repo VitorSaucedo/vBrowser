@@ -9,9 +9,10 @@ use vb_engine::SearchEngine;
 use vb_storage::{Blocking, SearchProvider, Settings};
 use vb_tabs::SuspensionPolicy;
 
+use crate::filters::Filters;
 use crate::pages::SharedSearch;
 use crate::settings_api::SettingsStore;
-use crate::shield::{self, ShieldBlocker};
+use crate::shield::ShieldBlocker;
 
 /// The settings the settings page changes, and the parts of the browser that
 /// follow them without the window's help: the new tab page and the blocker.
@@ -19,6 +20,7 @@ use crate::shield::{self, ShieldBlocker};
 pub(crate) struct LiveSettings {
     store: Rc<SettingsStore>,
     shield: ShieldBlocker,
+    filters: Filters,
     search: SharedSearch,
 }
 
@@ -26,11 +28,13 @@ impl LiveSettings {
     pub(crate) fn new(
         store: Rc<SettingsStore>,
         shield: ShieldBlocker,
+        filters: Filters,
         search: SharedSearch,
     ) -> Self {
         Self {
             store,
             shield,
+            filters,
             search,
         }
     }
@@ -52,11 +56,8 @@ impl LiveSettings {
 
     fn set_blocking(&self, blocking: Blocking) {
         match (blocking, self.shield.is_on()) {
-            (Blocking::On, false) => match shield::load_bundled() {
-                Ok((loaded, elapsed)) => {
-                    self.shield.set(Some(loaded));
-                    tracing::info!(?elapsed, "filter engine loaded");
-                }
+            (Blocking::On, false) => match self.filters.start_blocking() {
+                Ok(elapsed) => tracing::info!(?elapsed, "filter engine loaded"),
                 Err(error) => tracing::error!(%error, "could not turn blocking on"),
             },
             (Blocking::Off, true) => {

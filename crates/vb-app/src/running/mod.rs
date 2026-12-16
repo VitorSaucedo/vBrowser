@@ -17,6 +17,7 @@ mod control;
 
 use crate::EngineWake;
 use crate::browser_api::BrowserApi;
+use crate::filters::{Filters, MakeWake};
 use crate::history::{self, History};
 use crate::i18n::Strings;
 use crate::input::InputTranslator;
@@ -24,7 +25,7 @@ use crate::pages::{self, BundledPages, SharedSearch};
 use crate::profile::Startup;
 use crate::settings::{self, LiveSettings};
 use crate::settings_api::{SettingsApi, SettingsStore};
-use crate::shield::{self as blocker, ShieldBlocker};
+use crate::shield::ShieldBlocker;
 use crate::shortcuts;
 use crate::site_exceptions::SiteExceptions;
 use crate::tabs::BrowserTabs;
@@ -52,6 +53,8 @@ pub(crate) struct Running {
     history: History,
     /// Sites where the user turned blocking off.
     sites: SiteExceptions,
+    /// Filter list updates.
+    filters: Filters,
     /// Page title currently shown in the window title, to avoid redundant updates.
     shown_title: Option<String>,
     /// The last tab was closed; the window should close.
@@ -81,6 +84,14 @@ impl Running {
                 .context("could not create the window")?,
         );
 
+        let filters_proxy = proxy.clone();
+        let make_wake: MakeWake = Box::new(move || {
+            let proxy = filters_proxy.clone();
+            Box::new(move || {
+                // Fails only when the loop is already closing.
+                let _ = proxy.send_event(EngineWake);
+            })
+        });
         let waker = EngineWaker::new(move || {
             // Fails only when the loop is already closing, so there is nothing to wake.
             if proxy.send_event(EngineWake).is_err() {
@@ -88,15 +99,20 @@ impl Running {
             }
         });
         let redraw_target = Rc::clone(&window);
-        let (shield, shield_load_time) = match startup.settings.blocking {
-            Blocking::On => {
-                let (shield, elapsed) = blocker::load_bundled()?;
-                (ShieldBlocker::new(shield), Some(elapsed))
-            }
-            Blocking::Off => (ShieldBlocker::off(), None),
-        };
+        let shield = ShieldBlocker::off();
         let database = startup.database.map(Rc::new);
         let store = Rc::new(SettingsStore::new(startup.settings, database.clone()));
+        let filters = Filters::new(
+            startup.filters_dir,
+            database.clone(),
+            Rc::clone(&store),
+            shield.clone(),
+            make_wake,
+        );
+        let shield_load_time = match startup.settings.blocking {
+            Blocking::On => Some(filters.start_blocking()?),
+            Blocking::Off => None,
+        };
         let sites = SiteExceptions::new(database.clone(), shield.clone());
         let history = History::new(database, Rc::clone(&store));
         let config = EngineConfig {
@@ -114,13 +130,18 @@ impl Running {
                 settings: SettingsApi(Rc::clone(&store)),
                 history: history.clone(),
                 sites: sites.clone(),
+                filters: filters.clone(),
             },
             move || redraw_target.request_redraw(),
         )
         .context("could not start the engine")?;
         // Logged only now: Servo installs the logger while starting.
         match shield_load_time {
-            Some(elapsed) => tracing::info!(?elapsed, "filter engine loaded"),
+            Some(elapsed) => tracing::info!(
+                ?elapsed,
+                downloaded = filters.uses_downloaded_lists(),
+                "filter engine loaded"
+            ),
             None => tracing::info!("ad and tracker blocking is off"),
         }
         startup.report.log();
@@ -138,9 +159,10 @@ impl Running {
             tabs: BrowserTabs::new(settings::suspension_policy(&store.current())),
             start_page,
             search,
-            live: LiveSettings::new(store, shield, shared_search),
+            live: LiveSettings::new(store, shield, filters.clone(), shared_search),
             history,
             sites,
+            filters,
             shown_title: None,
             exit_requested: false,
         };
@@ -172,14 +194,17 @@ impl Running {
         }
     }
 
-    /// Suspends idle tabs and returns when to check again (`None`: no tab
-    /// could become idle). Call whenever the event loop is about to sleep.
-    pub(crate) fn suspend_idle_tabs(&mut self) -> Option<Instant> {
+    /// Suspends idle tabs, starts a due filter list update, and returns
+    /// when to check again (`None`: nothing is waiting). Call whenever the
+    /// event loop is about to sleep.
+    pub(crate) fn run_timers(&mut self) -> Option<Instant> {
         let now = Instant::now();
         if self.tabs.suspend_idle(&mut self.engine, now) {
             self.window.request_redraw();
         }
-        self.tabs.next_deadline(now)
+        self.filters.run_due();
+        let deadlines = [self.tabs.next_deadline(now), self.filters.next_deadline()];
+        deadlines.into_iter().flatten().min()
     }
 
     /// Whether the window should close (its last tab was closed).

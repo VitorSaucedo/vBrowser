@@ -67,10 +67,24 @@ pub(crate) enum Text {
     SettingsSiteExceptionsEmpty,
     SettingsSiteExceptionsHint,
     SettingsSiteExceptionRemove,
+    SettingsFilters,
+    SettingsFilterUpdates,
+    SettingsFilterUpdatesHint,
+    SettingsFilterUpdateNow,
+    SettingsFilterChecking,
+    SettingsFilterVersion,
+    SettingsFilterChecked,
+    SettingsFilterNever,
+    SettingsFilterUpdated,
+    SettingsFilterUnchanged,
+    SettingsFilterFailed,
+    SettingsFilterBundled,
+    SettingsFilterDownloaded,
+    SettingsFilterUnavailable,
 }
 
 impl Text {
-    const ALL: [Self; 57] = [
+    const ALL: [Self; 71] = [
         Self::Back,
         Self::Forward,
         Self::Reload,
@@ -128,6 +142,20 @@ impl Text {
         Self::SettingsSiteExceptionsEmpty,
         Self::SettingsSiteExceptionsHint,
         Self::SettingsSiteExceptionRemove,
+        Self::SettingsFilters,
+        Self::SettingsFilterUpdates,
+        Self::SettingsFilterUpdatesHint,
+        Self::SettingsFilterUpdateNow,
+        Self::SettingsFilterChecking,
+        Self::SettingsFilterVersion,
+        Self::SettingsFilterChecked,
+        Self::SettingsFilterNever,
+        Self::SettingsFilterUpdated,
+        Self::SettingsFilterUnchanged,
+        Self::SettingsFilterFailed,
+        Self::SettingsFilterBundled,
+        Self::SettingsFilterDownloaded,
+        Self::SettingsFilterUnavailable,
     ];
 
     fn key(self) -> &'static str {
@@ -189,6 +217,20 @@ impl Text {
             Self::SettingsSiteExceptionsEmpty => "settings_site_exceptions_empty",
             Self::SettingsSiteExceptionsHint => "settings_site_exceptions_hint",
             Self::SettingsSiteExceptionRemove => "settings_site_exception_remove",
+            Self::SettingsFilters => "settings_filters",
+            Self::SettingsFilterUpdates => "settings_filter_updates",
+            Self::SettingsFilterUpdatesHint => "settings_filter_updates_hint",
+            Self::SettingsFilterUpdateNow => "settings_filter_update_now",
+            Self::SettingsFilterChecking => "settings_filter_checking",
+            Self::SettingsFilterVersion => "settings_filter_version",
+            Self::SettingsFilterChecked => "settings_filter_checked",
+            Self::SettingsFilterNever => "settings_filter_never",
+            Self::SettingsFilterUpdated => "settings_filter_updated",
+            Self::SettingsFilterUnchanged => "settings_filter_unchanged",
+            Self::SettingsFilterFailed => "settings_filter_failed",
+            Self::SettingsFilterBundled => "settings_filter_bundled",
+            Self::SettingsFilterDownloaded => "settings_filter_downloaded",
+            Self::SettingsFilterUnavailable => "settings_filter_unavailable",
         }
     }
 

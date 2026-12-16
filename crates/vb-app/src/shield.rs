@@ -4,9 +4,6 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
-
-use anyhow::Context as _;
 
 use vb_engine::{
     ElementHider, FilterDecision, PageClasses, RequestFilter, ResourceKind, ResourceRequest, Url,
@@ -31,7 +28,9 @@ struct State {
 }
 
 impl ShieldBlocker {
-    /// Blocks what `shield` blocks.
+    /// Blocks what `shield` blocks. The browser starts [`ShieldBlocker::off`]
+    /// and sets the engine once it knows which one to use.
+    #[cfg(test)]
     pub(crate) fn new(shield: Shield) -> Self {
         let blocker = Self::default();
         blocker.set(Some(shield));
@@ -86,14 +85,6 @@ impl ShieldBlocker {
         let host = host.strip_prefix("www.").unwrap_or(host);
         self.0.exceptions.borrow().contains(host)
     }
-}
-
-/// The filter engine with the bundled lists, and how long loading took,
-/// since it runs on every startup.
-pub(crate) fn load_bundled() -> anyhow::Result<(Shield, Duration)> {
-    let started = Instant::now();
-    let shield = Shield::bundled().context("could not start ad and tracker blocking")?;
-    Ok((shield, started.elapsed()))
 }
 
 impl ElementHider for ShieldBlocker {
