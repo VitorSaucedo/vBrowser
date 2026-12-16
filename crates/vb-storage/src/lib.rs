@@ -9,6 +9,7 @@ mod history;
 mod profile;
 mod settings;
 mod sites;
+mod zoom;
 
 pub use database::{Database, LoadedSettings, StorageError};
 pub use filter_lists::StoredList;
@@ -19,3 +20,4 @@ pub use settings::{
     SettingError, Settings,
 };
 pub use sites::Site;
+pub use zoom::ZoomPercent;

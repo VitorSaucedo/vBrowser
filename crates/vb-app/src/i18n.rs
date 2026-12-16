@@ -101,10 +101,12 @@ pub(crate) enum Text {
     AppearanceLight,
     AppearanceDark,
     SettingsAppearanceHint,
+    Stop,
+    ResetZoom,
 }
 
 impl Text {
-    const ALL: [Self; 91] = [
+    const ALL: [Self; 93] = [
         Self::Back,
         Self::Forward,
         Self::Reload,
@@ -196,6 +198,8 @@ impl Text {
         Self::AppearanceLight,
         Self::AppearanceDark,
         Self::SettingsAppearanceHint,
+        Self::Stop,
+        Self::ResetZoom,
     ];
 
     fn key(self) -> &'static str {
@@ -291,6 +295,8 @@ impl Text {
             Self::AppearanceLight => "appearance_light",
             Self::AppearanceDark => "appearance_dark",
             Self::SettingsAppearanceHint => "settings_appearance_hint",
+            Self::Stop => "stop",
+            Self::ResetZoom => "reset_zoom",
         }
     }
 

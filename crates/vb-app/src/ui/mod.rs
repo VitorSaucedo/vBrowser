@@ -9,6 +9,7 @@ mod page_controls;
 mod style;
 mod tab_strip;
 mod toolbar;
+mod zoom_badge;
 
 use std::sync::Arc;
 
@@ -21,7 +22,7 @@ use vb_engine::{
     ControlAnswer, ControlChange, ControlId, PageCompositor, PageCursor, PageId, PageRect,
     PageState, SurfaceSize,
 };
-use vb_storage::{Blocking, Site};
+use vb_storage::{Blocking, Site, ZoomPercent};
 use vb_tabs::TabId;
 use vb_theme::METRICS;
 use winit::event::WindowEvent;
@@ -47,6 +48,10 @@ pub(crate) enum Action {
     Back,
     Forward,
     Reload,
+    /// Stop loading the active page.
+    Stop,
+    /// Put the active page back at 100% zoom.
+    ResetZoom,
     NewTab,
     CloseTab(TabId),
     ActivateTab(TabId),
@@ -66,6 +71,8 @@ pub(crate) struct TabInfo {
     /// Blocking on the page's site; only known for the active tab, and only
     /// for web pages.
     pub(crate) site: Option<SiteBlocking>,
+    /// The page's zoom; only known for the active tab.
+    pub(crate) zoom: Option<ZoomPercent>,
 }
 
 /// Whether ads and trackers are blocked on the site of the active page.

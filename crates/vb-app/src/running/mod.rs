@@ -16,6 +16,7 @@ use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
 use winit::window::{Window, WindowId};
 
 mod control;
+mod gestures;
 
 use crate::EngineWake;
 use crate::appearance;
@@ -34,6 +35,7 @@ use crate::shortcuts;
 use crate::site_exceptions::SiteExceptions;
 use crate::tabs::BrowserTabs;
 use crate::ui::{Chrome, Ui};
+use crate::zoom::{SiteZooms, WheelZoom};
 
 /// Product name shown in the window title.
 const APP_NAME: &str = "Vbrowser";
@@ -61,6 +63,10 @@ pub(crate) struct Running {
     filters: Filters,
     /// Native file pickers for uploads.
     files: FilePicker,
+    /// The zoom each site keeps.
+    site_zooms: SiteZooms,
+    /// Ctrl+wheel scrolling not yet worth a zoom step.
+    wheel_zoom: WheelZoom,
     /// The system's light or dark preference, when it states one.
     system_scheme: Option<Scheme>,
     /// The scheme the browser and its pages use now.
@@ -129,6 +135,7 @@ impl Running {
             Blocking::Off => None,
         };
         let sites = SiteExceptions::new(database.clone(), shield.clone());
+        let site_zooms = SiteZooms::load(database.clone());
         let history = History::new(database, Rc::clone(&store));
         let config = EngineConfig {
             size: surface_size(window.inner_size()),
@@ -179,6 +186,8 @@ impl Running {
             sites,
             filters,
             files,
+            site_zooms,
+            wheel_zoom: WheelZoom::default(),
             system_scheme: None,
             scheme: Scheme::Light,
             shown_title: None,
@@ -250,9 +259,17 @@ impl Running {
     pub(crate) fn handle_event(&mut self, event: &WindowEvent) {
         if let WindowEvent::KeyboardInput { event: key, .. } = event
             && key.state.is_pressed()
-            && let Some(command) = shortcuts::command(&key.logical_key, self.input.modifiers())
+            && let Some(command) = shortcuts::command(
+                &key.logical_key,
+                self.input.modifiers(),
+                self.shortcut_context(),
+            )
         {
             self.run_command(command);
+            self.window.request_redraw();
+            return;
+        }
+        if self.browser_gesture(event) {
             self.window.request_redraw();
             return;
         }
@@ -322,6 +339,7 @@ impl Running {
             && let Some(info) = tabs.iter_mut().find(|info| info.tab == active)
         {
             info.site = self.site_blocking(info.state.as_ref());
+            info.zoom = self.active_zoom();
         }
         let chrome = Chrome {
             tabs: &tabs,

@@ -18,6 +18,7 @@ mod preferences;
 mod rendering;
 mod responses;
 mod types;
+mod user_styles;
 mod waker;
 
 pub use api::{ApiCall, ApiMethod, ApiReply, InternalApi, NoApi};

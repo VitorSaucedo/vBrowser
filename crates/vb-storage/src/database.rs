@@ -37,6 +37,8 @@ const MIGRATIONS: &[&str] = &[
         downloaded_at INTEGER NOT NULL,
         checked_at INTEGER NOT NULL
     ) STRICT;",
+    // 5: page zoom chosen per site (see `zoom`).
+    "CREATE TABLE site_zoom (site TEXT PRIMARY KEY NOT NULL, percent INTEGER NOT NULL) STRICT;",
 ];
 
 /// Why the database cannot be used.
@@ -223,7 +225,7 @@ mod tests {
             error,
             StorageError::NewerSchema {
                 found: 99,
-                known: 4
+                known: 5
             }
         ));
         let version: u32 = Connection::open(&path)
