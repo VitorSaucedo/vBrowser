@@ -9,8 +9,7 @@ use euclid::Scale;
 use servo::{
     ConsoleLogLevel, CreateNewWebViewRequest, Cursor, EmbedderControl, EmbedderControlId,
     LoadStatus, MediaSessionEvent, MediaSessionPlaybackState, RenderingContext, Theme,
-    UserContentManager, WebResourceLoad, WebResourceResponse, WebView, WebViewDelegate,
-    WebViewId,
+    UserContentManager, WebResourceLoad, WebResourceResponse, WebView, WebViewDelegate, WebViewId,
 };
 use url::Url;
 use vb_theme::Scheme;
@@ -227,7 +226,7 @@ impl WebViewDelegate for Pages {
 
     fn notify_url_changed(&self, webview: WebView, url: Url) {
         self.documents.borrow_mut().insert(webview.id(), url);
-        (self.request_redraw)();
+        self.report(EngineEvent::AddressChanged(PageId(webview.id())));
     }
 
     /// The app reads the new cursor from the active page when it redraws.

@@ -10,6 +10,8 @@ use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use servo::{Servo, ServoBuilder, WebView, WebViewBuilder, WebViewDelegate};
 use url::Url;
 
+mod navigation;
+
 use crate::api::InternalApi;
 use crate::internal;
 use crate::pages::Pages;
@@ -183,34 +185,6 @@ impl Engine {
     /// Page events (opened or closed by content) since the last call.
     pub fn take_events(&self) -> Vec<EngineEvent> {
         self.pages.take_events()
-    }
-
-    /// Navigates the active page to `address`.
-    pub fn load(&self, address: WebAddress) {
-        if let Some(webview) = self.active_webview() {
-            webview.load(address.into_url());
-        }
-    }
-
-    /// Goes one step back in the active page's history, if possible.
-    pub fn go_back(&self) {
-        if let Some(webview) = self.active_webview().filter(WebView::can_go_back) {
-            webview.go_back(1);
-        }
-    }
-
-    /// Goes one step forward in the active page's history, if possible.
-    pub fn go_forward(&self) {
-        if let Some(webview) = self.active_webview().filter(WebView::can_go_forward) {
-            webview.go_forward(1);
-        }
-    }
-
-    /// Reloads the active page.
-    pub fn reload(&self) {
-        if let Some(webview) = self.active_webview() {
-            webview.reload();
-        }
     }
 
     /// Lets Servo process pending work. Call after every wake-up and window event.

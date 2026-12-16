@@ -34,6 +34,7 @@ impl Running {
                         self.history.page_loaded(&state, history::now());
                     }
                 }
+                EngineEvent::AddressChanged(_) => {}
                 EngineEvent::TitleChanged(page) => {
                     if let Some(state) = self.engine.page_state(page) {
                         self.history.title_changed(&state);

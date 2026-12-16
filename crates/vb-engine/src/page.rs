@@ -25,6 +25,9 @@ pub enum EngineEvent {
     /// A page finished loading a document; [`crate::Engine::page_state`] has
     /// its address and, usually, its title.
     PageLoaded(PageId),
+    /// A page moved to another address (a navigation, back or forward); it
+    /// may still be loading. [`crate::Engine::page_state`] has the address.
+    AddressChanged(PageId),
     /// A page changed its title.
     TitleChanged(PageId),
     /// A page started or stopped playing media (`<audio>`, `<video>`).
