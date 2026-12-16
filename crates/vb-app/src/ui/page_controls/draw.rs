@@ -51,6 +51,10 @@ pub(super) fn control(
             let clicked_outside = scrim(ctx, view, false);
             color(ctx, view, *anchor, state, clicked_outside, strings)
         }
+        ControlKind::Credentials { host, proxy } => {
+            scrim(ctx, view, true);
+            super::credentials::dialog(ctx, view, host, *proxy, state, strings)
+        }
         ControlKind::Files(_) | ControlKind::Tooltip(_) => Some(ControlAnswer::Dismiss),
     }
 }

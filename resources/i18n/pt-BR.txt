@@ -110,3 +110,18 @@ settings_appearance_hint = Vale para o Vbrowser e para os sites que têm versão
 # Parar o carregamento e zoom
 stop = Parar
 reset_zoom = Voltar ao tamanho normal (100%)
+
+# Sites que pedem usuário e senha (autenticação HTTP)
+credentials_site = Este site pede usuário e senha:
+credentials_proxy = O proxy pede usuário e senha:
+credentials_username = Usuário
+credentials_password = Senha
+credentials_not_kept = O Vbrowser não guarda o que for digitado aqui.
+credentials_sign_in = Entrar
+
+# Pop-ups bloqueados
+popups_blocked = Pop-ups bloqueados nesta página
+popups_why = A página tentou abrir janelas sem um clique seu.
+popups_allow = Permitir pop-ups neste site até fechar o navegador
+popups_allowed_here = Pop-ups permitidos neste site até fechar o navegador
+popups_block_again = Bloquear pop-ups de novo

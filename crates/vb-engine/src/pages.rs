@@ -7,18 +7,22 @@ use std::time::Instant;
 
 use euclid::Scale;
 use servo::{
-    ConsoleLogLevel, CreateNewWebViewRequest, Cursor, EmbedderControl, EmbedderControlId,
-    LoadStatus, MediaSessionEvent, MediaSessionPlaybackState, RenderingContext, Theme,
-    UserContentManager, WebResourceLoad, WebResourceResponse, WebView, WebViewDelegate, WebViewId,
+    AuthenticationRequest, ConsoleLogLevel, CreateNewWebViewRequest, Cursor, EmbedderControl,
+    EmbedderControlId, LoadStatus, MediaSessionEvent, MediaSessionPlaybackState, PermissionRequest,
+    RenderingContext, Theme, UserContentManager, WebResourceLoad, WebResourceResponse, WebView,
+    WebViewDelegate, WebViewId,
 };
 use url::Url;
 use vb_theme::Scheme;
 
-use crate::api::{self, Access, InternalApi, Requested};
+use crate::api::InternalApi;
 use crate::controls::{ControlAnswer, ControlChange, ControlId, Controls};
 use crate::cosmetic::{Cosmetics, ElementHider};
 use crate::filter::{self, FilterDecision, RequestFilter, ResourceRequest};
-use crate::responses::{Blocked, respond, respond_empty_document};
+use crate::popups::Popups;
+
+mod internal_load;
+use crate::responses::{Blocked, respond_empty_document};
 use crate::{EngineEvent, PageId, ScaleFactor};
 
 /// Every open web view, shared by the engine and Servo's delegate callbacks.
@@ -44,6 +48,8 @@ pub(crate) struct Pages {
     api: Rc<dyn InternalApi>,
     /// The browser's user styles, shared by every page.
     user_content: Rc<UserContentManager>,
+    /// Which pages may open pop-ups now.
+    popups: Popups,
     request_redraw: Box<dyn Fn()>,
 }
 
@@ -70,36 +76,8 @@ impl Pages {
             documents: RefCell::default(),
             api,
             user_content,
+            popups: Popups::default(),
             request_redraw,
-        }
-    }
-
-    /// Lets an internal request load, answers an API call, or refuses it.
-    fn load_internal(&self, webview: &WebView, load: WebResourceLoad) {
-        let request = load.request();
-        let shown = webview.url();
-        let reply = {
-            let documents = self.documents.borrow();
-            let access = api::access(Requested {
-                url: request.url.as_url(),
-                method: &request.method,
-                main_frame: request.is_for_main_frame,
-                shown: shown.as_ref(),
-                document: documents.get(&webview.id()),
-            });
-            match access {
-                Access::Web | Access::Allow => return,
-                Access::Deny => None,
-                Access::Api(call) => Some(self.api.call(&call)),
-            }
-        };
-        let url = request.url.as_url().clone();
-        match reply {
-            Some(reply) => respond(load, url, reply),
-            None => {
-                tracing::debug!("refused a web page's request for internal content");
-                load.intercept(WebResourceResponse::new(url)).cancel();
-            }
         }
     }
 
@@ -154,6 +132,7 @@ impl Pages {
         self.blocked.borrow_mut().remove(&page.0);
         self.cosmetics.forget(page.0);
         self.controls.forget_page(page.0);
+        self.popups.forget(page.0);
         self.views.borrow_mut().remove(&page.0)
     }
 
@@ -185,6 +164,11 @@ impl Pages {
     /// The user interacted with `webview`: it may add content to hide.
     pub(crate) fn on_interaction(&self, webview: &WebView) {
         self.cosmetics.on_interaction(webview);
+    }
+
+    /// Which pages may open pop-ups now.
+    pub(crate) fn popups(&self) -> &Popups {
+        &self.popups
     }
 
     /// Controls shown or hidden since the last call.
@@ -327,7 +311,17 @@ impl WebViewDelegate for Pages {
 
     /// A page asked for a new one (`target=_blank`, `window.open`). The new web
     /// view must be stored now, or Servo drops it.
+    /// Opens a page another asked for, unless it is a pop-up the user did
+    /// not ask for: dropping the request makes `window.open` return `null`.
     fn request_create_new(&self, parent: WebView, request: CreateNewWebViewRequest) {
+        if !self
+            .popups
+            .may_open(parent.id(), parent.url().as_ref(), Instant::now())
+        {
+            tracing::debug!("blocked a pop-up opened without a click");
+            self.report(EngineEvent::PopupBlocked(PageId(parent.id())));
+            return;
+        }
         let webview = request
             .builder(self.page_context())
             .user_content_manager(self.user_content())
@@ -345,6 +339,32 @@ impl WebViewDelegate for Pages {
     fn notify_closed(&self, webview: WebView) {
         self.documents.borrow_mut().remove(&webview.id());
         self.report(EngineEvent::PageClosed(PageId(webview.id())));
+    }
+
+    /// Asks the user, over the page; nothing is kept.
+    fn request_authentication(&self, webview: WebView, request: AuthenticationRequest) {
+        self.controls.ask_credentials(webview.id(), request);
+        (self.request_redraw)();
+    }
+
+    /// Location, notifications, camera...: denied for now (ADR 0021).
+    fn request_permission(&self, _webview: WebView, request: PermissionRequest) {
+        tracing::debug!(feature = ?request.feature(), "denied a permission request");
+        request.deny();
+    }
+
+    /// Servo already replaced the page with its crash page.
+    fn notify_crashed(&self, _webview: WebView, reason: String, _backtrace: Option<String>) {
+        tracing::warn!("a page crashed");
+        tracing::debug!(%reason, "page crash reason");
+        (self.request_redraw)();
+    }
+
+    fn notify_fullscreen_state_changed(&self, webview: WebView, full_screen: bool) {
+        self.report(EngineEvent::FullScreen {
+            page: PageId(webview.id()),
+            on: full_screen,
+        });
     }
 
     /// Playback changes keep pages that play media from being suspended.

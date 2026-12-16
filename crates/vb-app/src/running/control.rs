@@ -36,7 +36,12 @@ impl Running {
                         self.history.page_loaded(&state, history::now());
                     }
                 }
-                EngineEvent::AddressChanged(page) => self.apply_site_zoom(page),
+                EngineEvent::AddressChanged(page) => {
+                    self.apply_site_zoom(page);
+                    self.popups_blocked.remove(&page);
+                }
+                EngineEvent::PopupBlocked(page) => self.popup_blocked(page),
+                EngineEvent::FullScreen { page, on } => self.page_full_screen(page, on),
                 EngineEvent::TitleChanged(page) => {
                     if let Some(state) = self.engine.page_state(page) {
                         self.history.title_changed(&state);
@@ -118,6 +123,9 @@ impl Running {
             }
             Command::Zoom(step) => self.zoom_active(step),
             Command::ToggleFullScreen => self.toggle_full_screen(),
+            Command::ExitPageFullScreen => {
+                self.leave_page_full_screen();
+            }
         }
     }
 
@@ -131,6 +139,7 @@ impl Running {
             .is_some_and(|state| state.load == LoadState::Loading);
         shortcuts::Context {
             can_stop: loading && !self.ui.wants_keyboard(),
+            page_full_screen: self.full_screen.is_some(),
         }
     }
 
@@ -146,6 +155,7 @@ impl Running {
             Action::Reload => self.engine.reload(),
             Action::Stop => self.engine.stop(),
             Action::ResetZoom => self.zoom_active(ZoomStep::Reset),
+            Action::SetPopupsAllowed(allowed) => self.set_popups_allowed(allowed),
             Action::NewTab => self.new_tab(),
             Action::CloseTab(tab) => self.close_tab(tab),
             Action::ActivateTab(tab) => self.activate_tab(tab),

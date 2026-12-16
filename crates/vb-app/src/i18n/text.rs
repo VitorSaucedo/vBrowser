@@ -97,10 +97,21 @@ pub(crate) enum Text {
     SettingsAppearanceHint,
     Stop,
     ResetZoom,
+    CredentialsSite,
+    CredentialsProxy,
+    CredentialsUsername,
+    CredentialsPassword,
+    CredentialsNotKept,
+    CredentialsSignIn,
+    PopupsBlocked,
+    PopupsWhy,
+    PopupsAllow,
+    PopupsAllowedHere,
+    PopupsBlockAgain,
 }
 
 impl Text {
-    pub(super) const ALL: [Self; 93] = [
+    pub(super) const ALL: [Self; 104] = [
         Self::Back,
         Self::Forward,
         Self::Reload,
@@ -194,6 +205,17 @@ impl Text {
         Self::SettingsAppearanceHint,
         Self::Stop,
         Self::ResetZoom,
+        Self::CredentialsSite,
+        Self::CredentialsProxy,
+        Self::CredentialsUsername,
+        Self::CredentialsPassword,
+        Self::CredentialsNotKept,
+        Self::CredentialsSignIn,
+        Self::PopupsBlocked,
+        Self::PopupsWhy,
+        Self::PopupsAllow,
+        Self::PopupsAllowedHere,
+        Self::PopupsBlockAgain,
     ];
 
     pub(super) fn key(self) -> &'static str {
@@ -291,6 +313,17 @@ impl Text {
             Self::SettingsAppearanceHint => "settings_appearance_hint",
             Self::Stop => "stop",
             Self::ResetZoom => "reset_zoom",
+            Self::CredentialsSite => "credentials_site",
+            Self::CredentialsProxy => "credentials_proxy",
+            Self::CredentialsUsername => "credentials_username",
+            Self::CredentialsPassword => "credentials_password",
+            Self::CredentialsNotKept => "credentials_not_kept",
+            Self::CredentialsSignIn => "credentials_sign_in",
+            Self::PopupsBlocked => "popups_blocked",
+            Self::PopupsWhy => "popups_why",
+            Self::PopupsAllow => "popups_allow",
+            Self::PopupsAllowedHere => "popups_allowed_here",
+            Self::PopupsBlockAgain => "popups_block_again",
         }
     }
 

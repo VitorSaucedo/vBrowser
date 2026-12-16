@@ -22,6 +22,8 @@ pub(super) enum Icon {
     NewTab,
     Close,
     Shield,
+    /// Two overlapping windows: pop-ups.
+    Popup,
 }
 
 /// Paints `icon` centered on `center`, `size` logical pixels wide.
@@ -42,6 +44,7 @@ fn polylines(icon: Icon, center: Pos2, size: f32) -> Vec<Vec<Pos2>> {
         Icon::NewTab => plus(),
         Icon::Close => cross(),
         Icon::Shield => shield(),
+        Icon::Popup => popup(),
     };
     design
         .into_iter()
@@ -70,6 +73,27 @@ fn cross() -> Vec<Vec<Vec2>> {
     vec![
         vec![vec2(-5.0, -5.0), vec2(5.0, 5.0)],
         vec![vec2(-5.0, 5.0), vec2(5.0, -5.0)],
+    ]
+}
+
+/// A window in front of another, offset up and to the right.
+fn popup() -> Vec<Vec<Vec2>> {
+    vec![
+        vec![
+            vec2(-6.0, -2.5),
+            vec2(2.5, -2.5),
+            vec2(2.5, 6.0),
+            vec2(-6.0, 6.0),
+            vec2(-6.0, -2.5),
+        ],
+        vec![vec2(-6.0, 0.5), vec2(2.5, 0.5)],
+        vec![
+            vec2(-2.5, -2.5),
+            vec2(-2.5, -6.0),
+            vec2(6.0, -6.0),
+            vec2(6.0, 2.5),
+            vec2(2.5, 2.5),
+        ],
     ]
 }
 

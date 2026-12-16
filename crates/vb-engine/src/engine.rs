@@ -11,6 +11,7 @@ use servo::{Servo, ServoBuilder, WebView, WebViewBuilder, WebViewDelegate};
 use url::Url;
 
 mod navigation;
+mod page_settings;
 
 use crate::api::InternalApi;
 use crate::internal;
@@ -118,7 +119,7 @@ impl Engine {
         }
         let webview = self.pages.get(page)?;
         let suspended = SuspendedPage {
-            url: webview.url()?,
+            url: crate::page::without_credentials(webview.url()?),
             title: webview.page_title(),
         };
         self.close_page(page);
@@ -286,6 +287,9 @@ impl Engine {
         if let Some(webview) = self.active_webview() {
             if input.is_interaction() {
                 self.pages.on_interaction(&webview);
+            }
+            if input.is_activation() {
+                self.pages.popups().activated(webview.id(), Instant::now());
             }
             if let (
                 Some(page),

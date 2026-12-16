@@ -37,6 +37,17 @@ pub enum EngineEvent {
         /// Whether media is playing now.
         playing: bool,
     },
+    /// A page tried to open a pop-up without the user clicking or typing in
+    /// it, and it was blocked.
+    PopupBlocked(PageId),
+    /// A page entered or left full screen (a video, a game). The app makes
+    /// the window full screen and hides its bar, or undoes that.
+    FullScreen {
+        /// The page.
+        page: PageId,
+        /// Whether it is full screen now.
+        on: bool,
+    },
 }
 
 /// What is kept of a page whose web view was closed to save memory: enough to
@@ -108,7 +119,9 @@ pub struct PageState {
 impl PageState {
     pub(crate) fn of(webview: &WebView, blocked: u32) -> Self {
         Self {
-            url: webview.url().map(String::from),
+            url: webview
+                .url()
+                .map(|url| String::from(without_credentials(url))),
             title: webview.page_title(),
             load: webview.load_status().into(),
             can_go_back: webview.can_go_back(),
@@ -116,6 +129,21 @@ impl PageState {
             blocked,
         }
     }
+}
+
+/// `url` without a username or password. After a site asks for them
+/// (HTTP authentication) Servo keeps them in the page's address, as the
+/// Fetch standard does with the request's; they must not reach the address
+/// bar, the history or the logs.
+pub(crate) fn without_credentials(mut url: Url) -> Url {
+    if url.username().is_empty() && url.password().is_none() {
+        return url;
+    }
+    // Only fails for addresses that cannot have credentials, which then
+    // have none to remove.
+    let _ = url.set_username("");
+    let _ = url.set_password(None);
+    url
 }
 
 #[cfg(test)]
@@ -152,5 +180,31 @@ mod tests {
         assert_eq!(LoadState::from(LoadStatus::HeadParsed), LoadState::Loading);
         assert_eq!(LoadState::from(LoadStatus::Complete), LoadState::Loaded);
         assert_eq!(LoadState::from(LoadStatus::Stopped), LoadState::Loaded);
+    }
+
+    #[test]
+    fn credentials_are_removed_from_addresses() {
+        let url = Url::parse("http://ana:segredo@example.com:8080/a?b#c").unwrap();
+        assert_eq!(
+            without_credentials(url).as_str(),
+            "http://example.com:8080/a?b#c"
+        );
+        let user_only = Url::parse("https://ana@example.com/").unwrap();
+        assert_eq!(
+            without_credentials(user_only).as_str(),
+            "https://example.com/"
+        );
+    }
+
+    #[test]
+    fn addresses_without_credentials_are_kept() {
+        for text in [
+            "https://example.com/",
+            "data:text/html,x",
+            "vbrowser://newtab",
+        ] {
+            let url = Url::parse(text).unwrap();
+            assert_eq!(without_credentials(url.clone()), url);
+        }
     }
 }
