@@ -6,8 +6,9 @@ use std::rc::Rc;
 
 use euclid::Scale;
 use servo::{
-    CreateNewWebViewRequest, LoadStatus, MediaSessionEvent, MediaSessionPlaybackState,
-    RenderingContext, WebResourceLoad, WebResourceResponse, WebView, WebViewDelegate, WebViewId,
+    ConsoleLogLevel, CreateNewWebViewRequest, LoadStatus, MediaSessionEvent,
+    MediaSessionPlaybackState, RenderingContext, WebResourceLoad, WebResourceResponse, WebView,
+    WebViewDelegate, WebViewId,
 };
 use url::Url;
 
@@ -168,6 +169,13 @@ impl WebViewDelegate for Pages {
             *self.blocked.borrow_mut().entry(webview.id()).or_default() += 1;
             (self.request_redraw)();
         }
+    }
+
+    /// Page console output, for telling why a site misbehaves. Pages write
+    /// anything there, personal data included, so it stays at debug level
+    /// (RUST-06) under its own target: `RUST_LOG=vb_engine::console=debug`.
+    fn show_console_message(&self, _webview: WebView, level: ConsoleLogLevel, message: String) {
+        tracing::debug!(target: "vb_engine::console", ?level, "{message}");
     }
 
     fn notify_history_changed(&self, _webview: WebView, _entries: Vec<Url>, _current: usize) {
