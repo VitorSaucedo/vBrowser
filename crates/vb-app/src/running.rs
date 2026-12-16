@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::Context as _;
 use vb_engine::{
-    Engine, EngineEvent, EngineWaker, PageState, ScaleFactor, SurfaceSize, WebAddress,
+    Engine, EngineConfig, EngineEvent, EngineWaker, PageState, ScaleFactor, SurfaceSize, WebAddress,
 };
 use vb_shield::Shield;
 use vb_tabs::{SuspensionPolicy, TabId};
@@ -14,9 +14,11 @@ use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
 use winit::window::{Window, WindowId};
 
+use crate::cli::ProfileMode;
 use crate::i18n::Strings;
 use crate::input::InputTranslator;
 use crate::pages::{self, BundledPages};
+use crate::profile;
 use crate::shield::ShieldBlocker;
 use crate::shortcuts::{self, Command};
 use crate::tabs::BrowserTabs;
@@ -46,10 +48,12 @@ pub(crate) struct Running {
 impl Running {
     /// Opens the window and starts the engine, with one tab per `startup`
     /// address, or a new tab page when there is none. The first tab is active.
+    /// Pages keep their data as `profile` says.
     pub(crate) fn start(
         event_loop: &ActiveEventLoop,
         proxy: EventLoopProxy<EngineWake>,
         startup: Vec<WebAddress>,
+        profile: ProfileMode,
     ) -> anyhow::Result<Self> {
         let strings = Strings::load()?;
         let start_page = WebAddress::parse(pages::NEW_TAB).context("invalid start page")?;
@@ -70,10 +74,15 @@ impl Running {
         });
         let redraw_target = Rc::clone(&window);
         let (shield, shield_load_time) = load_shield()?;
+        let (storage, profile_outcome) = profile::web_storage(profile);
+        let config = EngineConfig {
+            size: surface_size(window.inner_size()),
+            scale: ScaleFactor::new(window.scale_factor())?,
+            storage,
+        };
         let engine = Engine::new(
             window.as_ref(),
-            surface_size(window.inner_size()),
-            ScaleFactor::new(window.scale_factor())?,
+            config,
             waker,
             internal_pages,
             shield,
@@ -82,6 +91,7 @@ impl Running {
         .context("could not start the engine")?;
         // Logged only now: Servo installs the logger while starting.
         tracing::info!(elapsed = ?shield_load_time, "filter engine loaded");
+        profile_outcome.log();
 
         // `Engine::new` leaves its GL context current, which egui needs here.
         let ui = Ui::new(event_loop, engine.gl(), strings);

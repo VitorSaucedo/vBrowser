@@ -6,6 +6,7 @@ mod i18n;
 mod input;
 mod logging;
 mod pages;
+mod profile;
 mod running;
 mod shield;
 mod shortcuts;
@@ -19,6 +20,7 @@ use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::window::WindowId;
 
+use crate::cli::ProfileMode;
 use crate::running::Running;
 
 /// The search used for text that is not an address (`busca_padrao`).
@@ -29,8 +31,10 @@ fn main() -> anyhow::Result<()> {
     let event_loop = EventLoop::<EngineWake>::with_user_event()
         .build()
         .context("could not create the event loop")?;
-    let startup = cli::startup_addresses(cli::args(), SEARCH);
-    let mut app = App::new(event_loop.create_proxy(), startup);
+    let args = cli::args();
+    let profile = cli::profile_mode(&args);
+    let startup = cli::startup_addresses(args, SEARCH);
+    let mut app = App::new(event_loop.create_proxy(), startup, profile);
     event_loop
         .run_app(&mut app)
         .context("the event loop stopped with an error")?;
@@ -45,6 +49,8 @@ struct App {
     proxy: EventLoopProxy<EngineWake>,
     /// Addresses from the command line, handed to the window once it opens.
     startup: Vec<WebAddress>,
+    /// Where pages keep their data, from the command line.
+    profile: ProfileMode,
     state: AppState,
 }
 
@@ -57,10 +63,15 @@ enum AppState {
 }
 
 impl App {
-    fn new(proxy: EventLoopProxy<EngineWake>, startup: Vec<WebAddress>) -> Self {
+    fn new(
+        proxy: EventLoopProxy<EngineWake>,
+        startup: Vec<WebAddress>,
+        profile: ProfileMode,
+    ) -> Self {
         Self {
             proxy,
             startup,
+            profile,
             state: AppState::Starting,
         }
     }
@@ -82,6 +93,7 @@ impl ApplicationHandler<EngineWake> for App {
             event_loop,
             self.proxy.clone(),
             std::mem::take(&mut self.startup),
+            self.profile,
         ) {
             Ok(running) => AppState::Running(Box::new(running)),
             Err(error) => {

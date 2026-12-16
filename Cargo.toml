@@ -14,6 +14,7 @@ publish = false
 vb-engine = { path = "crates/vb-engine" }
 vb-tabs = { path = "crates/vb-tabs" }
 vb-shield = { path = "crates/vb-shield" }
+vb-storage = { path = "crates/vb-storage" }
 vb-theme = { path = "crates/vb-theme" }
 
 # Web engine: exact pin, only `vb-engine` may use it (ARQ-01, GIT-07).

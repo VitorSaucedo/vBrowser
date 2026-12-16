@@ -8535,6 +8535,7 @@ dependencies = [
  "url",
  "vb-engine",
  "vb-shield",
+ "vb-storage",
  "vb-tabs",
  "vb-theme",
  "winit",
@@ -8571,6 +8572,9 @@ dependencies = [
 [[package]]
 name = "vb-storage"
 version = "0.1.0"
+dependencies = [
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "vb-tabs"
