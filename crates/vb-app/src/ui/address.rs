@@ -6,14 +6,14 @@ use egui::{
     Align, CornerRadius, FontId, Frame, Id, Key, Layout, Margin, Response, Spinner, Stroke,
     TextBuffer, TextEdit,
 };
-use vb_engine::{LoadState, PageState};
+use vb_engine::LoadState;
 use vb_tabs::TabId;
 use vb_theme::{LIGHT, METRICS, TYPOGRAPHY};
 
-use super::Action;
 use super::badge::Badge;
 use super::icons::{self, ButtonSize, Icon};
 use super::style::{LINE_WIDTH, color};
+use super::{Action, TabInfo};
 use crate::i18n::{Strings, Text};
 use crate::pages;
 
@@ -52,11 +52,11 @@ impl AddressField {
         &mut self,
         ui: &mut egui::Ui,
         width: f32,
-        tab: TabId,
-        state: Option<&PageState>,
+        info: &TabInfo,
         strings: &Strings,
         actions: &mut Vec<Action>,
     ) -> Response {
+        let (tab, state) = (info.tab, info.state.as_ref());
         let switched = self.tab != Some(tab);
         if switched {
             self.tab = Some(tab);
@@ -92,12 +92,12 @@ impl AddressField {
                 ui.set_height(METRICS.control_height - 2.0 * LINE_WIDTH);
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     let blocked = state.map_or(0, |state| state.blocked);
-                    let badge = Badge::new(ui, blocked);
+                    let badge = Badge::new(ui, blocked, info.site.as_ref());
                     let spacing = ui.spacing().item_spacing.x;
                     let badge_width = badge.as_ref().map_or(0.0, |badge| badge.width() + spacing);
                     self.field(ui, id, loading, badge_width, strings, actions);
                     if let Some(badge) = badge {
-                        badge.show(ui, strings);
+                        badge.show(ui, strings, actions);
                     }
                     if loading {
                         ui.add(Spinner::new().size(SPINNER_SIZE).color(color(LIGHT.accent)))

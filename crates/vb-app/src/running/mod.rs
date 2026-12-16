@@ -26,6 +26,7 @@ use crate::settings::{self, LiveSettings};
 use crate::settings_api::{SettingsApi, SettingsStore};
 use crate::shield::{self as blocker, ShieldBlocker};
 use crate::shortcuts;
+use crate::site_exceptions::SiteExceptions;
 use crate::tabs::BrowserTabs;
 use crate::ui::{Chrome, Ui};
 
@@ -49,6 +50,8 @@ pub(crate) struct Running {
     live: LiveSettings,
     /// Records visits and serves the history page.
     history: History,
+    /// Sites where the user turned blocking off.
+    sites: SiteExceptions,
     /// Page title currently shown in the window title, to avoid redundant updates.
     shown_title: Option<String>,
     /// The last tab was closed; the window should close.
@@ -94,6 +97,7 @@ impl Running {
         };
         let database = startup.database.map(Rc::new);
         let store = Rc::new(SettingsStore::new(startup.settings, database.clone()));
+        let sites = SiteExceptions::new(database.clone(), shield.clone());
         let history = History::new(database, Rc::clone(&store));
         let config = EngineConfig {
             size: surface_size(window.inner_size()),
@@ -109,6 +113,7 @@ impl Running {
             BrowserApi {
                 settings: SettingsApi(Rc::clone(&store)),
                 history: history.clone(),
+                sites: sites.clone(),
             },
             move || redraw_target.request_redraw(),
         )
@@ -119,6 +124,7 @@ impl Running {
             None => tracing::info!("ad and tracker blocking is off"),
         }
         startup.report.log();
+        sites.apply_saved();
         history.prune(history::now());
 
         // `Engine::new` leaves its GL context current, which egui needs here.
@@ -134,6 +140,7 @@ impl Running {
             search,
             live: LiveSettings::new(store, shield, shared_search),
             history,
+            sites,
             shown_title: None,
             exit_requested: false,
         };
@@ -206,7 +213,13 @@ impl Running {
                 self.window.request_redraw();
             }
         }
+        // A click or scroll on a popup over the page is the popup's alone.
+        let on_chrome = matches!(
+            event,
+            WindowEvent::MouseInput { .. } | WindowEvent::MouseWheel { .. }
+        ) && self.ui.pointer_over_chrome();
         if (!is_keyboard || !ui_has_keyboard)
+            && !on_chrome
             && let Some(input) = self.input.translate(event)
         {
             self.engine.handle_input(input);
@@ -238,7 +251,12 @@ impl Running {
         }
         self.engine.paint_page()?;
 
-        let tabs = self.tabs.infos(&self.engine);
+        let mut tabs = self.tabs.infos(&self.engine);
+        if let Some(active) = self.tabs.active()
+            && let Some(info) = tabs.iter_mut().find(|info| info.tab == active)
+        {
+            info.site = self.site_blocking(info.state.as_ref());
+        }
         let chrome = Chrome {
             tabs: &tabs,
             active: self.tabs.active(),

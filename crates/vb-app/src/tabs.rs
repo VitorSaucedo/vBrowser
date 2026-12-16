@@ -172,7 +172,11 @@ impl BrowserTabs {
                     Some(TabPage::Suspended(suspended)) => Some(suspended.state()),
                     None => None,
                 };
-                TabInfo { tab, state }
+                TabInfo {
+                    tab,
+                    state,
+                    site: None,
+                }
             })
             .collect()
     }

@@ -58,10 +58,19 @@ pub(crate) enum Text {
     HistoryActionFailed,
     SettingsHistory,
     SettingsHistoryHint,
+    SiteBlockingOn,
+    SiteBlockingOffHere,
+    SiteBlockingOffEverywhere,
+    SiteBlockingTurnOff,
+    SiteBlockingTurnOn,
+    SettingsSiteExceptions,
+    SettingsSiteExceptionsEmpty,
+    SettingsSiteExceptionsHint,
+    SettingsSiteExceptionRemove,
 }
 
 impl Text {
-    const ALL: [Self; 48] = [
+    const ALL: [Self; 57] = [
         Self::Back,
         Self::Forward,
         Self::Reload,
@@ -110,6 +119,15 @@ impl Text {
         Self::HistoryActionFailed,
         Self::SettingsHistory,
         Self::SettingsHistoryHint,
+        Self::SiteBlockingOn,
+        Self::SiteBlockingOffHere,
+        Self::SiteBlockingOffEverywhere,
+        Self::SiteBlockingTurnOff,
+        Self::SiteBlockingTurnOn,
+        Self::SettingsSiteExceptions,
+        Self::SettingsSiteExceptionsEmpty,
+        Self::SettingsSiteExceptionsHint,
+        Self::SettingsSiteExceptionRemove,
     ];
 
     fn key(self) -> &'static str {
@@ -162,6 +180,15 @@ impl Text {
             Self::HistoryActionFailed => "history_action_failed",
             Self::SettingsHistory => "settings_history",
             Self::SettingsHistoryHint => "settings_history_hint",
+            Self::SiteBlockingOn => "site_blocking_on",
+            Self::SiteBlockingOffHere => "site_blocking_off_here",
+            Self::SiteBlockingOffEverywhere => "site_blocking_off_everywhere",
+            Self::SiteBlockingTurnOff => "site_blocking_turn_off",
+            Self::SiteBlockingTurnOn => "site_blocking_turn_on",
+            Self::SettingsSiteExceptions => "settings_site_exceptions",
+            Self::SettingsSiteExceptionsEmpty => "settings_site_exceptions_empty",
+            Self::SettingsSiteExceptionsHint => "settings_site_exceptions_hint",
+            Self::SettingsSiteExceptionRemove => "settings_site_exception_remove",
         }
     }
 

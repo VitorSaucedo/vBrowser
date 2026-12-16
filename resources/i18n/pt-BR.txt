@@ -22,6 +22,13 @@ greeting_evening = Boa noite
 blocked_one = anúncio ou rastreador bloqueado nesta página
 blocked_many = anúncios e rastreadores bloqueados nesta página
 
+# Bloqueio por site (menu do escudo na barra de endereço)
+site_blocking_on = Anúncios e rastreadores são bloqueados neste site.
+site_blocking_off_here = O bloqueio está desligado neste site.
+site_blocking_off_everywhere = O bloqueio está desligado em todos os sites, nas configurações.
+site_blocking_turn_off = Desligar bloqueio neste site
+site_blocking_turn_on = Ligar bloqueio neste site
+
 # Página de configurações (vbrowser://settings)
 settings = Configurações
 settings_search = Busca
@@ -41,6 +48,10 @@ settings_save_failed = Não foi possível salvar a configuração.
 settings_load_failed = Não foi possível carregar as configurações.
 settings_history = Guardar histórico de navegação
 settings_history_hint = Desligar não apaga o que já foi guardado. Visitas com mais de 90 dias são apagadas sozinhas.
+settings_site_exceptions = Sites com bloqueio desligado
+settings_site_exceptions_empty = Nenhum site.
+settings_site_exceptions_hint = Para desligar o bloqueio num site, clique no escudo na barra de endereço.
+settings_site_exception_remove = Ligar bloqueio
 
 # Página de histórico (vbrowser://history)
 history = Histórico
