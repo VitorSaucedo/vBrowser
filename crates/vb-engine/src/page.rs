@@ -5,6 +5,9 @@ use std::fmt;
 use servo::{LoadStatus, WebView, WebViewId};
 use url::Url;
 
+use crate::WebAddress;
+use crate::popups::Opening;
+
 /// Identifies one open page (one tab's web view). Cheap to copy and compare.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PageId(pub(crate) WebViewId);
@@ -19,6 +22,8 @@ pub enum EngineEvent {
         page: PageId,
         /// The page that opened it.
         opener: PageId,
+        /// Whether its tab should become the active one.
+        opening: Opening,
     },
     /// A page closed itself (`window.close()`). Call [`crate::Engine::close_page`].
     PageClosed(PageId),
@@ -37,6 +42,8 @@ pub enum EngineEvent {
         /// Whether media is playing now.
         playing: bool,
     },
+    /// A page's icon changed; [`crate::Engine::favicon`] gives the new one.
+    FaviconChanged(PageId),
     /// A page tried to open a pop-up without the user clicking or typing in
     /// it, and it was blocked.
     PopupBlocked(PageId),
@@ -59,6 +66,15 @@ pub struct SuspendedPage {
 }
 
 impl SuspendedPage {
+    /// A page to open at `address` when its tab is shown, labeled with
+    /// `title` until then: a tab restored from the last session.
+    pub fn new(address: WebAddress, title: Option<String>) -> Self {
+        Self {
+            url: address.into_url(),
+            title,
+        }
+    }
+
     /// What the tab shows while suspended: the last address and title.
     pub fn state(&self) -> PageState {
         PageState {

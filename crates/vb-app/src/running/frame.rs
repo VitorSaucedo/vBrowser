@@ -17,6 +17,10 @@ impl Running {
         self.engine.paint_page()?;
 
         let mut tabs = self.tabs.infos(&self.engine);
+        self.favicons.keep_only(|tab| self.tabs.contains(tab));
+        for info in &mut tabs {
+            info.favicon = self.favicons.get(info.tab);
+        }
         if let Some(active) = self.tabs.active()
             && let Some(info) = tabs.iter_mut().find(|info| info.tab == active)
         {
@@ -52,6 +56,9 @@ impl Running {
             }
             self.window.request_redraw();
         }
+
+        let (tabs, engine) = (&self.tabs, &self.engine);
+        self.session.save_if_changed(|| tabs.snapshot(engine));
 
         let (ui, window) = (&mut self.ui, &self.window);
         self.engine.present(|| ui.paint(window))?;

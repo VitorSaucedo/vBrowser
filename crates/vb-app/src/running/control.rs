@@ -26,11 +26,22 @@ impl Running {
     /// Reflects pages opened or closed by content in the tab strip.
     pub(super) fn apply_engine_events(&mut self) {
         for event in self.engine.take_events() {
+            if matches!(
+                event,
+                EngineEvent::PageOpened { .. }
+                    | EngineEvent::AddressChanged(_)
+                    | EngineEvent::TitleChanged(_)
+                    | EngineEvent::PageClosed(_)
+            ) {
+                self.session.mark_changed();
+            }
             match event {
-                EngineEvent::PageOpened { page, opener } => {
-                    self.tabs
-                        .adopt(&mut self.engine, page, opener, Instant::now());
-                }
+                EngineEvent::PageOpened {
+                    page,
+                    opener,
+                    opening,
+                } => self.page_opened(page, opener, opening),
+                EngineEvent::FaviconChanged(page) => self.favicon_changed(page),
                 EngineEvent::PageLoaded(page) => {
                     if let Some(state) = self.engine.page_state(page) {
                         self.history.page_loaded(&state, history::now());
@@ -84,6 +95,7 @@ impl Running {
 
     pub(super) fn run_command(&mut self, command: Command) {
         tracing::debug!(?command, "shortcut");
+        self.session.mark_changed();
         match command {
             Command::NewTab => self.new_tab(),
             Command::CloseTab => {
@@ -144,6 +156,11 @@ impl Running {
     }
 
     pub(super) fn perform(&mut self, action: Action) {
+        // Most actions move, open, close or show tabs; saving is cheap.
+        self.session.mark_changed();
+        if self.tab_menu(&action) {
+            return;
+        }
         match action {
             Action::Go(text) => {
                 if let Some(address) = omnibox::resolve(&text, self.search) {
@@ -166,6 +183,13 @@ impl Running {
                     Err(error) => tracing::error!(%error, "could not change blocking on a site"),
                 }
             }
+            // Handled by `tab_menu`.
+            Action::MoveTab { .. }
+            | Action::ReloadTab(_)
+            | Action::DuplicateTab(_)
+            | Action::CloseOtherTabs(_)
+            | Action::CloseTabsToRight(_)
+            | Action::ReopenClosedTab => {}
         }
     }
 

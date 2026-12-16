@@ -108,10 +108,20 @@ pub(crate) enum Text {
     PopupsAllow,
     PopupsAllowedHere,
     PopupsBlockAgain,
+    TabReload,
+    TabDuplicate,
+    TabCloseOthers,
+    TabCloseRight,
+    TabReopenClosed,
+    TabPlaying,
+    SettingsStartup,
+    StartupNewTab,
+    StartupRestore,
+    SettingsStartupHint,
 }
 
 impl Text {
-    pub(super) const ALL: [Self; 104] = [
+    pub(super) const ALL: [Self; 114] = [
         Self::Back,
         Self::Forward,
         Self::Reload,
@@ -216,6 +226,16 @@ impl Text {
         Self::PopupsAllow,
         Self::PopupsAllowedHere,
         Self::PopupsBlockAgain,
+        Self::TabReload,
+        Self::TabDuplicate,
+        Self::TabCloseOthers,
+        Self::TabCloseRight,
+        Self::TabReopenClosed,
+        Self::TabPlaying,
+        Self::SettingsStartup,
+        Self::StartupNewTab,
+        Self::StartupRestore,
+        Self::SettingsStartupHint,
     ];
 
     pub(super) fn key(self) -> &'static str {
@@ -324,6 +344,16 @@ impl Text {
             Self::PopupsAllow => "popups_allow",
             Self::PopupsAllowedHere => "popups_allowed_here",
             Self::PopupsBlockAgain => "popups_block_again",
+            Self::TabReload => "tab_reload",
+            Self::TabDuplicate => "tab_duplicate",
+            Self::TabCloseOthers => "tab_close_others",
+            Self::TabCloseRight => "tab_close_right",
+            Self::TabReopenClosed => "tab_reopen_closed",
+            Self::TabPlaying => "tab_playing",
+            Self::SettingsStartup => "settings_startup",
+            Self::StartupNewTab => "startup_new_tab",
+            Self::StartupRestore => "startup_restore",
+            Self::SettingsStartupHint => "settings_startup_hint",
         }
     }
 

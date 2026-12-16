@@ -14,8 +14,10 @@ mod navigation;
 mod page_settings;
 
 use crate::api::InternalApi;
+use crate::input::keyboard::Modifiers;
 use crate::internal;
 use crate::pages::Pages;
+use crate::popups::Activation;
 use crate::rendering::Surfaces;
 use crate::{
     ButtonState, ControlAnswer, ControlChange, ControlId, ElementHider, EngineConfig, EngineError,
@@ -39,6 +41,8 @@ pub struct Engine {
     /// The last primary button press on a page, to repeat it once when
     /// Servo closes a `<select>` list it just opened.
     last_press: Cell<Option<Press>>,
+    /// Modifier keys held, as the last key event reported them.
+    keyboard: Cell<Modifiers>,
 }
 
 /// A primary button press on a page.
@@ -102,6 +106,7 @@ impl Engine {
             active: None,
             window_focused: true,
             last_press: Cell::new(None),
+            keyboard: Cell::new(Modifiers::empty()),
         })
     }
 
@@ -288,8 +293,15 @@ impl Engine {
             if input.is_interaction() {
                 self.pages.on_interaction(&webview);
             }
+            if let EngineInput::Key(key) = &input {
+                self.keyboard.set(key.modifiers);
+            }
             if input.is_activation() {
-                self.pages.popups().activated(webview.id(), Instant::now());
+                let activation = Activation {
+                    at: Instant::now(),
+                    background: input.opens_in_background(self.keyboard.get()),
+                };
+                self.pages.popups().activated(webview.id(), activation);
             }
             if let (
                 Some(page),

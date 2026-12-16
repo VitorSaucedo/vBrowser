@@ -4,11 +4,14 @@
 use std::collections::HashMap;
 use std::time::Instant;
 
-use vb_engine::{Engine, PageId, PageState, SuspendedPage, WebAddress};
+use vb_engine::{Engine, Opening, PageId, PageState, SuspendedPage, WebAddress};
 use vb_tabs::{Activity, ClosedTab, ClosedTabs, SuspensionPolicy, TabId, TabIds, TabStrip};
 
 use crate::pages;
 use crate::ui::TabInfo;
+
+mod menu;
+mod session;
 
 /// How many closed tabs Ctrl+Shift+T can bring back.
 const CLOSED_KEPT: usize = 10;
@@ -98,12 +101,15 @@ impl BrowserTabs {
         self.activate(engine, tab, now);
     }
 
-    /// Gives a tab to a page another page opened, next to its opener, and activates it.
+    /// Gives a tab to a page another page opened, next to its opener. It
+    /// becomes the active tab unless it was opened in the background (a
+    /// middle click or Ctrl+click on a link).
     pub(crate) fn adopt(
         &mut self,
         engine: &mut Engine,
         page: PageId,
         opener: PageId,
+        opening: Opening,
         now: Instant,
     ) {
         let tab = self.track(page);
@@ -111,7 +117,16 @@ impl BrowserTabs {
             Some(opener) => self.strip.insert_opened_from(tab, opener),
             None => self.strip.push(tab),
         }
-        self.activate(engine, tab, now);
+        match opening {
+            Opening::Front => self.activate(engine, tab, now),
+            // Idle from now on, as if it had just been left.
+            Opening::Background => self.activity.touch(tab, now),
+        }
+    }
+
+    /// Whether `tab` is still open.
+    pub(crate) fn contains(&self, tab: TabId) -> bool {
+        self.strip.contains(tab)
     }
 
     /// Shows `tab`, reopening its page first if it was suspended.
@@ -220,6 +235,8 @@ impl BrowserTabs {
                 site: None,
                 zoom: None,
                 popups: None,
+                favicon: None,
+                playing: self.activity.is_playing(tab),
             })
             .collect()
     }
