@@ -51,6 +51,7 @@ block in Servo's resource loading delegate, with the decision logic in
     median 4572 → 2015 MiB (−56%); RSS 4827 → 2207 MiB. Without blocking, 8
     such tabs needed more than a 4 GB machine has.
 - Lists only change with a new build until verified updates (SEG-04) exist.
+  Done in ADR 0016: the bundled lists are now only where a profile starts.
 - Every subresource now waits for a decision on the UI thread. A busy UI
   thread delays requests; matching itself is fast.
 - The lists are GPL-3.0-or-later / CC BY-SA 3.0; the project license, still
