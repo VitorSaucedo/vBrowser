@@ -23,6 +23,8 @@ const MIGRATIONS: &[&str] = &[
         visited_at INTEGER NOT NULL
     ) STRICT;
     CREATE INDEX visits_by_time ON visits (visited_at, id);",
+    // 3: sites with blocking turned off (see `sites`).
+    "CREATE TABLE site_exceptions (site TEXT PRIMARY KEY NOT NULL, added_at INTEGER NOT NULL) STRICT;",
 ];
 
 /// Why the database cannot be used.
@@ -209,7 +211,7 @@ mod tests {
             error,
             StorageError::NewerSchema {
                 found: 99,
-                known: 2
+                known: 3
             }
         ));
         let version: u32 = Connection::open(&path)
