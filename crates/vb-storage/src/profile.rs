@@ -4,7 +4,8 @@
 //!
 //! ```text
 //! <profile>/
-//! └─ web/      cookies, site storage and HSTS, written by the web engine
+//! ├─ vbrowser.sqlite   the browser's own data: settings (see `Database`)
+//! └─ web/              cookies, site storage and HSTS, written by the web engine
 //! ```
 
 use std::ffi::OsString;
@@ -114,6 +115,11 @@ impl Profile {
     /// The profile directory.
     pub fn dir(&self) -> &Path {
         &self.dir
+    }
+
+    /// The browser's own database file (see [`crate::Database`]).
+    pub fn database_path(&self) -> PathBuf {
+        self.dir.join(crate::database::FILE_NAME)
     }
 
     /// The directory the web engine keeps its own files in: cookies, site

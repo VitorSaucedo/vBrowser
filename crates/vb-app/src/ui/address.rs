@@ -10,12 +10,12 @@ use vb_engine::{LoadState, PageState};
 use vb_tabs::TabId;
 use vb_theme::{LIGHT, METRICS, TYPOGRAPHY};
 
+use super::Action;
 use super::badge::Badge;
 use super::icons::{self, ButtonSize, Icon};
 use super::style::{LINE_WIDTH, color};
-use super::{Action, omnibox};
 use crate::i18n::{Strings, Text};
-use crate::{SEARCH, pages};
+use crate::pages;
 
 /// Space between the close button and the pill's right edge.
 const END_PADDING: i8 = 4;
@@ -153,10 +153,8 @@ impl AddressField {
             self.editing = true;
         }
         if field.lost_focus() {
-            if ui.input(|input| input.key_pressed(Key::Enter))
-                && let Some(address) = omnibox::resolve(&self.text, SEARCH)
-            {
-                actions.push(Action::Open(address));
+            if ui.input(|input| input.key_pressed(Key::Enter)) {
+                actions.push(Action::Go(self.text.clone()));
             }
             // Escape, Enter or clicking away all go back to following the page URL.
             self.editing = false;

@@ -8,23 +8,21 @@ mod logging;
 mod pages;
 mod profile;
 mod running;
+mod settings;
 mod shield;
 mod shortcuts;
 mod tabs;
 mod ui;
 
 use anyhow::Context as _;
-use vb_engine::{SearchEngine, WebAddress};
+use vb_engine::WebAddress;
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::window::WindowId;
 
-use crate::cli::ProfileMode;
+use crate::profile::Startup;
 use crate::running::Running;
-
-/// The search used for text that is not an address (`busca_padrao`).
-const SEARCH: SearchEngine = SearchEngine::Google;
 
 fn main() -> anyhow::Result<()> {
     logging::set_default_filter();
@@ -32,9 +30,11 @@ fn main() -> anyhow::Result<()> {
         .build()
         .context("could not create the event loop")?;
     let args = cli::args();
-    let profile = cli::profile_mode(&args);
-    let startup = cli::startup_addresses(args, SEARCH);
-    let mut app = App::new(event_loop.create_proxy(), startup, profile);
+    // Opened before the window: command line text already needs the search.
+    let startup = profile::open(cli::profile_mode(&args));
+    let search = settings::search_engine(startup.settings.search);
+    let addresses = cli::startup_addresses(args, search);
+    let mut app = App::new(event_loop.create_proxy(), addresses, startup);
     event_loop
         .run_app(&mut app)
         .context("the event loop stopped with an error")?;
@@ -48,9 +48,9 @@ struct EngineWake;
 struct App {
     proxy: EventLoopProxy<EngineWake>,
     /// Addresses from the command line, handed to the window once it opens.
-    startup: Vec<WebAddress>,
-    /// Where pages keep their data, from the command line.
-    profile: ProfileMode,
+    addresses: Vec<WebAddress>,
+    /// The opened profile and settings, handed to the window once it opens.
+    startup: Option<Startup>,
     state: AppState,
 }
 
@@ -65,13 +65,13 @@ enum AppState {
 impl App {
     fn new(
         proxy: EventLoopProxy<EngineWake>,
-        startup: Vec<WebAddress>,
-        profile: ProfileMode,
+        addresses: Vec<WebAddress>,
+        startup: Startup,
     ) -> Self {
         Self {
             proxy,
-            startup,
-            profile,
+            addresses,
+            startup: Some(startup),
             state: AppState::Starting,
         }
     }
@@ -89,11 +89,14 @@ impl ApplicationHandler<EngineWake> for App {
         if !matches!(self.state, AppState::Starting) {
             return;
         }
+        let Some(startup) = self.startup.take() else {
+            return;
+        };
         self.state = match Running::start(
             event_loop,
             self.proxy.clone(),
-            std::mem::take(&mut self.startup),
-            self.profile,
+            std::mem::take(&mut self.addresses),
+            startup,
         ) {
             Ok(running) => AppState::Running(Box::new(running)),
             Err(error) => {

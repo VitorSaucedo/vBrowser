@@ -5,25 +5,27 @@ use std::time::{Duration, Instant};
 
 use anyhow::Context as _;
 use vb_engine::{
-    Engine, EngineConfig, EngineEvent, EngineWaker, PageState, ScaleFactor, SurfaceSize, WebAddress,
+    Engine, EngineConfig, EngineEvent, EngineWaker, PageState, ScaleFactor, SearchEngine,
+    SurfaceSize, WebAddress,
 };
 use vb_shield::Shield;
-use vb_tabs::{SuspensionPolicy, TabId};
+use vb_storage::Blocking;
+use vb_tabs::TabId;
 use winit::dpi::PhysicalSize;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
 use winit::window::{Window, WindowId};
 
-use crate::cli::ProfileMode;
+use crate::EngineWake;
 use crate::i18n::Strings;
 use crate::input::InputTranslator;
 use crate::pages::{self, BundledPages};
-use crate::profile;
+use crate::profile::Startup;
+use crate::settings;
 use crate::shield::ShieldBlocker;
 use crate::shortcuts::{self, Command};
 use crate::tabs::BrowserTabs;
-use crate::ui::{Action, Chrome, Ui};
-use crate::{EngineWake, SEARCH};
+use crate::ui::{Action, Chrome, Ui, omnibox};
 
 /// Product name shown in the window title.
 const APP_NAME: &str = "Vbrowser";
@@ -39,6 +41,8 @@ pub(crate) struct Running {
     input: InputTranslator,
     tabs: BrowserTabs,
     start_page: WebAddress,
+    /// Search for address field text that is not an address.
+    search: SearchEngine,
     /// Page title currently shown in the window title, to avoid redundant updates.
     shown_title: Option<String>,
     /// The last tab was closed; the window should close.
@@ -46,19 +50,20 @@ pub(crate) struct Running {
 }
 
 impl Running {
-    /// Opens the window and starts the engine, with one tab per `startup`
-    /// address, or a new tab page when there is none. The first tab is active.
-    /// Pages keep their data as `profile` says.
+    /// Opens the window and starts the engine, with one tab per address in
+    /// `addresses`, or a new tab page when there is none. The first tab is
+    /// active. Page storage and settings come from the opened profile.
     pub(crate) fn start(
         event_loop: &ActiveEventLoop,
         proxy: EventLoopProxy<EngineWake>,
-        startup: Vec<WebAddress>,
-        profile: ProfileMode,
+        addresses: Vec<WebAddress>,
+        startup: Startup,
     ) -> anyhow::Result<Self> {
         let strings = Strings::load()?;
+        let search = settings::search_engine(startup.settings.search);
         let start_page = WebAddress::parse(pages::NEW_TAB).context("invalid start page")?;
         let internal_pages =
-            BundledPages::new(&strings, SEARCH).context("invalid internal page")?;
+            BundledPages::new(&strings, search).context("invalid internal page")?;
         let attributes = Window::default_attributes().with_title(APP_NAME);
         let window = Rc::new(
             event_loop
@@ -73,12 +78,17 @@ impl Running {
             }
         });
         let redraw_target = Rc::clone(&window);
-        let (shield, shield_load_time) = load_shield()?;
-        let (storage, profile_outcome) = profile::web_storage(profile);
+        let (shield, shield_load_time) = match startup.settings.blocking {
+            Blocking::On => {
+                let (shield, elapsed) = load_shield()?;
+                (shield, Some(elapsed))
+            }
+            Blocking::Off => (ShieldBlocker::off(), None),
+        };
         let config = EngineConfig {
             size: surface_size(window.inner_size()),
             scale: ScaleFactor::new(window.scale_factor())?,
-            storage,
+            storage: startup.storage,
         };
         let engine = Engine::new(
             window.as_ref(),
@@ -90,8 +100,11 @@ impl Running {
         )
         .context("could not start the engine")?;
         // Logged only now: Servo installs the logger while starting.
-        tracing::info!(elapsed = ?shield_load_time, "filter engine loaded");
-        profile_outcome.log();
+        match shield_load_time {
+            Some(elapsed) => tracing::info!(?elapsed, "filter engine loaded"),
+            None => tracing::info!("ad and tracker blocking is off"),
+        }
+        startup.report.log();
 
         // `Engine::new` leaves its GL context current, which egui needs here.
         let ui = Ui::new(event_loop, engine.gl(), strings);
@@ -101,15 +114,16 @@ impl Running {
             engine,
             window,
             input: InputTranslator::default(),
-            tabs: BrowserTabs::new(SuspensionPolicy::DEFAULT),
+            tabs: BrowserTabs::new(settings::suspension_policy(&startup.settings)),
             start_page,
+            search,
             shown_title: None,
             exit_requested: false,
         };
-        if startup.is_empty() {
+        if addresses.is_empty() {
             running.open_tab();
         }
-        for address in startup {
+        for address in addresses {
             running.open_tab_at(address);
         }
         let first = running.tabs.first();
@@ -275,7 +289,11 @@ impl Running {
 
     fn perform(&mut self, action: Action) {
         match action {
-            Action::Open(address) => self.engine.load(address),
+            Action::Go(text) => {
+                if let Some(address) = omnibox::resolve(&text, self.search) {
+                    self.engine.load(address);
+                }
+            }
             Action::Back => self.engine.go_back(),
             Action::Forward => self.engine.go_forward(),
             Action::Reload => self.engine.reload(),
