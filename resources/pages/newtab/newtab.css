@@ -1,5 +1,21 @@
 /* New tab page. Colors and fonts come from vbrowser://shared/theme.css (WEB-02). */
 
+.corner {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+}
+
+.corner a {
+  color: var(--vb-accent-strong);
+  text-decoration: none;
+}
+
+.corner a:hover,
+.corner a:focus {
+  text-decoration: underline;
+}
+
 .start {
   display: flex;
   flex-direction: column;

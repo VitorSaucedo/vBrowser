@@ -127,6 +127,12 @@ impl BrowserTabs {
         }
     }
 
+    /// Uses `policy` from now on; the next [`BrowserTabs::suspend_idle`]
+    /// applies it.
+    pub(crate) fn set_policy(&mut self, policy: SuspensionPolicy) {
+        self.policy = policy;
+    }
+
     /// Suspends the tabs the policy picks at `now`. Returns whether any was.
     pub(crate) fn suspend_idle(&mut self, engine: &mut Engine, now: Instant) -> bool {
         let live = self.live_tabs();

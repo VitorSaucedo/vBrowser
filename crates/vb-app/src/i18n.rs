@@ -19,16 +19,33 @@ pub(crate) enum Text {
     CloseTab,
     Untitled,
     Search,
-    SearchHint,
+    SearchHintGoogle,
+    SearchHintDuckDuckGo,
     GreetingMorning,
     GreetingAfternoon,
     GreetingEvening,
     BlockedOne,
     BlockedMany,
+    Settings,
+    SettingsSearch,
+    SettingsSearchEngine,
+    EngineGoogle,
+    EngineDuckDuckGo,
+    SettingsPrivacy,
+    SettingsBlocking,
+    SettingsBlockingHint,
+    SettingsTabs,
+    SettingsSuspendAfter,
+    SettingsMaxLiveTabs,
+    SettingsTabsHint,
+    SettingsSaved,
+    SettingsInvalid,
+    SettingsSaveFailed,
+    SettingsLoadFailed,
 }
 
 impl Text {
-    const ALL: [Self; 15] = [
+    const ALL: [Self; 32] = [
         Self::Back,
         Self::Forward,
         Self::Reload,
@@ -38,12 +55,29 @@ impl Text {
         Self::CloseTab,
         Self::Untitled,
         Self::Search,
-        Self::SearchHint,
+        Self::SearchHintGoogle,
+        Self::SearchHintDuckDuckGo,
         Self::GreetingMorning,
         Self::GreetingAfternoon,
         Self::GreetingEvening,
         Self::BlockedOne,
         Self::BlockedMany,
+        Self::Settings,
+        Self::SettingsSearch,
+        Self::SettingsSearchEngine,
+        Self::EngineGoogle,
+        Self::EngineDuckDuckGo,
+        Self::SettingsPrivacy,
+        Self::SettingsBlocking,
+        Self::SettingsBlockingHint,
+        Self::SettingsTabs,
+        Self::SettingsSuspendAfter,
+        Self::SettingsMaxLiveTabs,
+        Self::SettingsTabsHint,
+        Self::SettingsSaved,
+        Self::SettingsInvalid,
+        Self::SettingsSaveFailed,
+        Self::SettingsLoadFailed,
     ];
 
     fn key(self) -> &'static str {
@@ -57,12 +91,29 @@ impl Text {
             Self::CloseTab => "close_tab",
             Self::Untitled => "untitled",
             Self::Search => "search",
-            Self::SearchHint => "search_hint",
+            Self::SearchHintGoogle => "search_hint_google",
+            Self::SearchHintDuckDuckGo => "search_hint_duckduckgo",
             Self::GreetingMorning => "greeting_morning",
             Self::GreetingAfternoon => "greeting_afternoon",
             Self::GreetingEvening => "greeting_evening",
             Self::BlockedOne => "blocked_one",
             Self::BlockedMany => "blocked_many",
+            Self::Settings => "settings",
+            Self::SettingsSearch => "settings_search",
+            Self::SettingsSearchEngine => "settings_search_engine",
+            Self::EngineGoogle => "engine_google",
+            Self::EngineDuckDuckGo => "engine_duckduckgo",
+            Self::SettingsPrivacy => "settings_privacy",
+            Self::SettingsBlocking => "settings_blocking",
+            Self::SettingsBlockingHint => "settings_blocking_hint",
+            Self::SettingsTabs => "settings_tabs",
+            Self::SettingsSuspendAfter => "settings_suspend_after",
+            Self::SettingsMaxLiveTabs => "settings_max_live_tabs",
+            Self::SettingsTabsHint => "settings_tabs_hint",
+            Self::SettingsSaved => "settings_saved",
+            Self::SettingsInvalid => "settings_invalid",
+            Self::SettingsSaveFailed => "settings_save_failed",
+            Self::SettingsLoadFailed => "settings_load_failed",
         }
     }
 
@@ -127,11 +178,13 @@ impl Strings {
 mod tests {
     use super::*;
 
-    const COMPLETE: &str = "back = B\nforward = F\nreload = R\naddress_hint = A\nloading = L\n\
-                            new_tab = N\nclose_tab = C\nuntitled = U\nsearch = S\n\
-                            search_hint = H\ngreeting_morning = M\n\
-                            greeting_afternoon = T\ngreeting_evening = E\n\
-                            blocked_one = O\nblocked_many = M\n";
+    /// A file with every key, each text being its key in upper case.
+    fn complete() -> String {
+        Text::ALL
+            .into_iter()
+            .map(|text| format!("{} = {}\n", text.key(), text.key().to_uppercase()))
+            .collect()
+    }
 
     #[test]
     fn shipped_pt_br_is_complete() {
@@ -145,28 +198,29 @@ mod tests {
 
     #[test]
     fn comments_blank_lines_and_spaces_are_ignored() {
-        let source = format!("# comment\n\n   {COMPLETE}");
+        let source = format!("# comment\n\n   {}", complete());
         let strings = Strings::parse(&source).unwrap();
-        assert_eq!(strings.get(Text::Forward), "F");
+        assert_eq!(strings.get(Text::Forward), "FORWARD");
     }
 
     #[test]
     fn text_may_contain_equals_sign() {
-        let source = COMPLETE.replace("loading = L", "loading = a = b");
+        let source = complete().replace("loading = LOADING", "loading = a = b");
         assert_eq!(Strings::parse(&source).unwrap().get(Text::Loading), "a = b");
     }
 
     #[test]
     fn missing_key_is_an_error() {
-        let source = COMPLETE.replace("reload = R\n", "");
+        let source = complete().replace("reload = RELOAD\n", "");
         let error = Strings::parse(&source).unwrap_err().to_string();
         assert!(error.contains("reload"), "{error}");
     }
 
     #[test]
     fn unknown_repeated_and_malformed_lines_are_errors() {
-        assert!(Strings::parse(&format!("{COMPLETE}typo = x\n")).is_err());
-        assert!(Strings::parse(&format!("{COMPLETE}back = again\n")).is_err());
-        assert!(Strings::parse(&format!("{COMPLETE}no separator\n")).is_err());
+        let complete = complete();
+        assert!(Strings::parse(&format!("{complete}typo = x\n")).is_err());
+        assert!(Strings::parse(&format!("{complete}back = again\n")).is_err());
+        assert!(Strings::parse(&format!("{complete}no separator\n")).is_err());
     }
 }

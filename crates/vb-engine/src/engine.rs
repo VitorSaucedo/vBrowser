@@ -8,6 +8,7 @@ use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use servo::{Servo, ServoBuilder, WebView, WebViewBuilder, WebViewDelegate};
 use url::Url;
 
+use crate::api::InternalApi;
 use crate::internal;
 use crate::pages::Pages;
 use crate::rendering::Surfaces;
@@ -39,13 +40,15 @@ impl Engine {
     /// its state (URL, title, loading, history) changed, or an [`EngineEvent`]
     /// is waiting in [`Engine::take_events`]. `internal_pages` serves every
     /// `vbrowser://` address; `blocker` decides which subresources load and
-    /// which page elements are hidden.
+    /// which page elements are hidden; `api` answers internal pages' calls
+    /// (see [`InternalApi`]).
     pub fn new<W>(
         window: &W,
         config: EngineConfig,
         waker: EngineWaker,
         internal_pages: impl InternalPages,
         blocker: impl RequestFilter + ElementHider,
+        api: impl InternalApi + 'static,
         request_redraw: impl Fn() + 'static,
     ) -> Result<Self, EngineError>
     where
@@ -68,6 +71,7 @@ impl Engine {
             config.scale,
             Rc::clone(&blocker) as Rc<dyn RequestFilter>,
             blocker,
+            Rc::new(api),
             Box::new(request_redraw),
         ));
         Ok(Self {

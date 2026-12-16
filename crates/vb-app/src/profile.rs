@@ -17,6 +17,9 @@ pub(crate) struct Startup {
     pub(crate) storage: WebStorage,
     /// The user's settings, or the defaults.
     pub(crate) settings: Settings,
+    /// Where settings changes are saved; `None` when there is no usable
+    /// profile, so changes last until the browser closes.
+    pub(crate) database: Option<Database>,
     /// What happened, to log once Servo has installed the logger.
     pub(crate) report: Report,
 }
@@ -95,20 +98,20 @@ fn open_with(mode: ProfileMode, locate: impl FnOnce() -> Result<PathBuf, Profile
             Err(error) => ProfileOutcome::Failed(error),
         }
     };
-    let (storage, settings, settings_outcome) = match &profile {
-        ProfileOutcome::Opened(opened) => {
-            let (settings, outcome) = load_settings(opened);
-            (WebStorage::Persistent(opened.web_dir()), settings, outcome)
-        }
+    let (storage, (settings, database, settings_outcome)) = match &profile {
+        ProfileOutcome::Opened(opened) => (
+            WebStorage::Persistent(opened.web_dir()),
+            load_settings(opened),
+        ),
         ProfileOutcome::Temporary | ProfileOutcome::Failed(_) => (
             WebStorage::Temporary,
-            Settings::default(),
-            SettingsOutcome::Defaults,
+            (Settings::default(), None, SettingsOutcome::Defaults),
         ),
     };
     Startup {
         storage,
         settings,
+        database,
         report: Report {
             profile,
             settings: settings_outcome,
@@ -116,15 +119,20 @@ fn open_with(mode: ProfileMode, locate: impl FnOnce() -> Result<PathBuf, Profile
     }
 }
 
-fn load_settings(profile: &Profile) -> (Settings, SettingsOutcome) {
-    match Database::open(profile).and_then(|database| database.load_settings()) {
-        Ok(loaded) => (
+/// The stored settings and the open database, or the defaults and no
+/// database when it cannot be read (it is then not written either).
+fn load_settings(profile: &Profile) -> (Settings, Option<Database>, SettingsOutcome) {
+    let opened = Database::open(profile)
+        .and_then(|database| database.load_settings().map(|loaded| (database, loaded)));
+    match opened {
+        Ok((database, loaded)) => (
             loaded.settings,
+            Some(database),
             SettingsOutcome::Loaded {
                 invalid: loaded.invalid,
             },
         ),
-        Err(error) => (Settings::default(), SettingsOutcome::Failed(error)),
+        Err(error) => (Settings::default(), None, SettingsOutcome::Failed(error)),
     }
 }
 
@@ -159,6 +167,7 @@ mod tests {
         });
         assert_eq!(startup.storage, WebStorage::Temporary);
         assert_eq!(startup.settings, Settings::default());
+        assert!(startup.database.is_none());
         assert!(matches!(startup.report.profile, ProfileOutcome::Temporary));
     }
 
@@ -192,6 +201,7 @@ mod tests {
             .unwrap();
         let startup = open_with(ProfileMode::Default, || Ok(scratch.0.clone()));
         assert_eq!(startup.settings, stored);
+        assert!(startup.database.is_some());
     }
 
     #[test]
@@ -201,6 +211,10 @@ mod tests {
         std::fs::write(profile.database_path(), b"not a database").unwrap();
         let startup = open_with(ProfileMode::Default, || Ok(scratch.0.clone()));
         assert_eq!(startup.settings, Settings::default());
+        assert!(
+            startup.database.is_none(),
+            "an unreadable file is never overwritten"
+        );
         assert!(matches!(
             startup.report.settings,
             SettingsOutcome::Failed(_)

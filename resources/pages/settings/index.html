@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{settings}}</title>
+  <link rel="stylesheet" href="vbrowser://shared/theme.css">
+  <link rel="stylesheet" href="settings.css">
+  <script type="module" src="settings.js"></script>
+</head>
+<body>
+  <main class="settings">
+    <h1>{{settings}}</h1>
+    <form id="settings" autocomplete="off"
+          data-saved="{{settings_saved}}"
+          data-invalid="{{settings_invalid}}"
+          data-save-failed="{{settings_save_failed}}"
+          data-load-failed="{{settings_load_failed}}">
+      <section>
+        <h2>{{settings_search}}</h2>
+        <fieldset>
+          <legend>{{settings_search_engine}}</legend>
+          <label class="choice"><input type="radio" name="search" value="google"> {{engine_google}}</label>
+          <label class="choice"><input type="radio" name="search" value="duckduckgo"> {{engine_duckduckgo}}</label>
+        </fieldset>
+      </section>
+
+      <section>
+        <h2>{{settings_privacy}}</h2>
+        <label class="choice"><input type="checkbox" name="blocking"> {{settings_blocking}}</label>
+        <p class="hint">{{settings_blocking_hint}}</p>
+      </section>
+
+      <section>
+        <h2>{{settings_tabs}}</h2>
+        <label class="field" for="suspend_after_minutes">{{settings_suspend_after}}</label>
+        <input class="number" id="suspend_after_minutes" name="suspend_after_minutes"
+               type="number" min="1" max="1440" step="1" inputmode="numeric">
+        <label class="field" for="max_live_tabs">{{settings_max_live_tabs}}</label>
+        <input class="number" id="max_live_tabs" name="max_live_tabs"
+               type="number" min="1" max="50" step="1" inputmode="numeric">
+        <p class="hint">{{settings_tabs_hint}}</p>
+      </section>
+    </form>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+  </main>
+</body>
+</html>

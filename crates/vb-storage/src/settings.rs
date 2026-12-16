@@ -93,9 +93,27 @@ const BLOCKING: &str = "blocking";
 const SUSPEND_AFTER: &str = "suspend_after_minutes";
 const MAX_LIVE_TABS: &str = "max_live_tabs";
 
+/// Why [`Settings::set`] refused a change.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum SettingError {
+    /// No setting has this key.
+    #[error("unknown setting")]
+    UnknownKey,
+    /// The value is not one this setting accepts.
+    #[error("invalid value for this setting")]
+    InvalidValue,
+}
+
 impl Settings {
-    /// The settings as `(key, value)` text pairs, for storage.
-    pub(crate) fn to_pairs(self) -> [(&'static str, String); 4] {
+    /// The settings as `(key, value)` text pairs, as stored and as
+    /// [`Settings::set`] accepts them.
+    ///
+    /// ```
+    /// use vb_storage::Settings;
+    /// let pairs = Settings::default().to_pairs();
+    /// assert_eq!(pairs[0], ("search", "google".to_owned()));
+    /// ```
+    pub fn to_pairs(self) -> [(&'static str, String); 4] {
         let search = match self.search {
             SearchProvider::Google => "google",
             SearchProvider::DuckDuckGo => "duckduckgo",
@@ -112,6 +130,35 @@ impl Settings {
         ]
     }
 
+    /// Changes the setting `key` to the text `value`. Nothing changes when
+    /// either is not valid.
+    ///
+    /// ```
+    /// use vb_storage::{SearchProvider, SettingError, Settings};
+    /// let mut settings = Settings::default();
+    /// settings.set("search", "duckduckgo").unwrap();
+    /// assert_eq!(settings.search, SearchProvider::DuckDuckGo);
+    /// assert_eq!(settings.set("search", "altavista"), Err(SettingError::InvalidValue));
+    /// ```
+    pub fn set(&mut self, key: &str, value: &str) -> Result<(), SettingError> {
+        let valid = match key {
+            SEARCH => parse_search(value).map(|v| self.search = v),
+            BLOCKING => parse_blocking(value).map(|v| self.blocking = v),
+            SUSPEND_AFTER => value
+                .parse()
+                .ok()
+                .and_then(IdleMinutes::new)
+                .map(|v| self.suspend_after = v),
+            MAX_LIVE_TABS => value
+                .parse()
+                .ok()
+                .and_then(LiveTabs::new)
+                .map(|v| self.max_live_tabs = v),
+            _ => return Err(SettingError::UnknownKey),
+        };
+        valid.ok_or(SettingError::InvalidValue)
+    }
+
     /// Settings from stored text pairs. Missing keys keep their default;
     /// unknown keys (from a newer version) are ignored; invalid values keep
     /// the default and their key is returned, so the caller can report it.
@@ -123,23 +170,8 @@ impl Settings {
         let mut settings = Self::default();
         let mut invalid = Vec::new();
         for (key, value) in pairs {
-            let (key, value) = (key.as_ref(), value.as_ref());
-            let valid = match key {
-                SEARCH => parse_search(value).map(|v| settings.search = v),
-                BLOCKING => parse_blocking(value).map(|v| settings.blocking = v),
-                SUSPEND_AFTER => value
-                    .parse()
-                    .ok()
-                    .and_then(IdleMinutes::new)
-                    .map(|v| settings.suspend_after = v),
-                MAX_LIVE_TABS => value
-                    .parse()
-                    .ok()
-                    .and_then(LiveTabs::new)
-                    .map(|v| settings.max_live_tabs = v),
-                _ => Some(()),
-            };
-            if valid.is_none() {
+            let key = key.as_ref();
+            if settings.set(key, value.as_ref()) == Err(SettingError::InvalidValue) {
                 invalid.push(key.to_owned());
             }
         }
@@ -227,6 +259,24 @@ mod tests {
         let (settings, invalid) = Settings::from_pairs([("theme", "dark")]);
         assert_eq!(settings, Settings::default());
         assert!(invalid.is_empty());
+    }
+
+    #[test]
+    fn set_changes_one_setting_or_nothing() {
+        let mut settings = Settings::default();
+        settings.set("max_live_tabs", "12").unwrap();
+        assert_eq!(settings.max_live_tabs.get(), 12);
+        let before = settings;
+        assert_eq!(
+            settings.set("max_live_tabs", "0"),
+            Err(SettingError::InvalidValue)
+        );
+        assert_eq!(
+            settings.set("blocking", ""),
+            Err(SettingError::InvalidValue)
+        );
+        assert_eq!(settings.set("theme", "dark"), Err(SettingError::UnknownKey));
+        assert_eq!(settings, before);
     }
 
     #[test]

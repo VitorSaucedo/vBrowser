@@ -103,6 +103,9 @@ pub enum SearchEngine {
 }
 
 impl SearchEngine {
+    /// Every search engine, in the order settings list them.
+    pub const ALL: [Self; 2] = [Self::Google, Self::DuckDuckGo];
+
     /// The address that searches for `query`, with the query properly encoded.
     ///
     /// ```
