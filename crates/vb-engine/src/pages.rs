@@ -3,6 +3,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::time::Instant;
 
 use euclid::Scale;
 use http::header::{CACHE_CONTROL, CONTENT_TYPE};
@@ -123,6 +124,7 @@ impl Pages {
     /// Forgets a web view; Servo closes it once the last handle is dropped.
     pub(crate) fn remove(&self, page: PageId) -> Option<WebView> {
         self.blocked.borrow_mut().remove(&page.0);
+        self.cosmetics.forget(page.0);
         self.views.borrow_mut().remove(&page.0)
     }
 
@@ -138,11 +140,22 @@ impl Pages {
         self.views.borrow().values().cloned().collect()
     }
 
-    /// Starts the element hiding steps queued by load status changes. Call
-    /// after each Servo event loop turn.
+    /// Starts the element hiding steps queued by load status changes, and
+    /// the rescans due now. Call after each Servo event loop turn and when
+    /// [`Pages::next_cosmetic_deadline`] passes.
     pub(crate) fn run_cosmetics(&self) {
         self.cosmetics
             .run(|id| self.views.borrow().get(&id).cloned());
+    }
+
+    /// When the next element hiding rescan is due, if any.
+    pub(crate) fn next_cosmetic_deadline(&self) -> Option<Instant> {
+        self.cosmetics.next_deadline()
+    }
+
+    /// The user interacted with `webview`: it may add content to hide.
+    pub(crate) fn on_interaction(&self, webview: &WebView) {
+        self.cosmetics.on_interaction(webview);
     }
 
     pub(crate) fn take_events(&self) -> Vec<EngineEvent> {
@@ -219,7 +232,10 @@ impl WebViewDelegate for Pages {
             );
             let url = url.clone();
             match Blocked::answer(kind) {
-                Blocked::EmptyDocument => respond_empty_document(load, url),
+                Blocked::EmptyDocument => {
+                    self.cosmetics.on_frame_blocked(&webview, &url);
+                    respond_empty_document(load, url);
+                }
                 Blocked::Cancel => load.intercept(WebResourceResponse::new(url)).cancel(),
             }
             *self.blocked.borrow_mut().entry(webview.id()).or_default() += 1;

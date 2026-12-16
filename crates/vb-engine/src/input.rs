@@ -119,6 +119,15 @@ pub enum EngineInput {
 }
 
 impl EngineInput {
+    /// Whether the user acted on the page (clicked, scrolled or typed), as
+    /// opposed to just moving the pointer over it.
+    pub(crate) fn is_interaction(&self) -> bool {
+        matches!(
+            self,
+            Self::PointerButton { .. } | Self::Scroll { .. } | Self::Key(_)
+        )
+    }
+
     /// Builds the equivalent Servo event.
     pub(crate) fn into_servo(self) -> InputEvent {
         match self {
@@ -209,6 +218,24 @@ mod tests {
             WebViewPoint::Device(point) => (point.x, point.y),
             WebViewPoint::Page(_) => panic!("expected a device point"),
         }
+    }
+
+    #[test]
+    fn clicks_and_scrolls_are_interactions_but_pointer_moves_are_not() {
+        let click = EngineInput::PointerButton {
+            button: PointerButton::Primary,
+            state: ButtonState::Pressed,
+            point: POINT,
+        };
+        let scroll = EngineInput::Scroll {
+            delta: ScrollDelta::Lines { x: 0.0, y: 1.0 },
+            point: POINT,
+            modifiers: Modifiers::empty(),
+        };
+        assert!(click.is_interaction());
+        assert!(scroll.is_interaction());
+        assert!(!EngineInput::PointerMoved(POINT).is_interaction());
+        assert!(!EngineInput::PointerLeft.is_interaction());
     }
 
     #[test]

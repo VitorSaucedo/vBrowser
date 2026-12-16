@@ -194,7 +194,8 @@ impl Running {
         }
     }
 
-    /// Suspends idle tabs, starts a due filter list update, and returns
+    /// Suspends idle tabs, starts a due filter list update and the engine's
+    /// due work (looking again for late ads), and returns
     /// when to check again (`None`: nothing is waiting). Call whenever the
     /// event loop is about to sleep.
     pub(crate) fn run_timers(&mut self) -> Option<Instant> {
@@ -203,7 +204,12 @@ impl Running {
             self.window.request_redraw();
         }
         self.filters.run_due();
-        let deadlines = [self.tabs.next_deadline(now), self.filters.next_deadline()];
+        self.engine.run_timers();
+        let deadlines = [
+            self.tabs.next_deadline(now),
+            self.filters.next_deadline(),
+            self.engine.next_deadline(),
+        ];
         deadlines.into_iter().flatten().min()
     }
 
