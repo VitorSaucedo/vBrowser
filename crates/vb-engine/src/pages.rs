@@ -156,6 +156,13 @@ impl WebViewDelegate for Pages {
             kind,
         });
         if decision == FilterDecision::Block {
+            // Host and kind only: enough to tell which blocked request broke a
+            // site, without the tracking parameters full addresses carry.
+            tracing::debug!(
+                host = url.host_str().unwrap_or(""),
+                ?kind,
+                "blocked request"
+            );
             let response = WebResourceResponse::new(url.clone());
             load.intercept(response).cancel();
             *self.blocked.borrow_mut().entry(webview.id()).or_default() += 1;
