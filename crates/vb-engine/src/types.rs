@@ -98,6 +98,8 @@ impl WebAddress {
 pub enum SearchEngine {
     /// Google, the default (`busca_padrao`).
     Google,
+    /// DuckDuckGo, which does not profile its users.
+    DuckDuckGo,
 }
 
 impl SearchEngine {
@@ -118,13 +120,14 @@ impl SearchEngine {
     pub fn form_action(self) -> &'static str {
         match self {
             Self::Google => "https://www.google.com/search",
+            Self::DuckDuckGo => "https://duckduckgo.com/",
         }
     }
 
     /// The name of the query parameter in a search form.
     pub fn query_field(self) -> &'static str {
         match self {
-            Self::Google => "q",
+            Self::Google | Self::DuckDuckGo => "q",
         }
     }
 }
@@ -258,6 +261,12 @@ mod tests {
         assert_eq!(pairs[0].0, "q");
         assert_eq!(pairs[0].1, "ação & 1+1=2 #tag?");
         assert_eq!(url.fragment(), None);
+    }
+
+    #[test]
+    fn duckduckgo_searches_on_its_home_page() {
+        let url = SearchEngine::DuckDuckGo.search("servo").into_url();
+        assert_eq!(url.as_str(), "https://duckduckgo.com/?q=servo");
     }
 
     #[test]
