@@ -35,6 +35,11 @@ impl LiveSettings {
         }
     }
 
+    /// The settings in effect.
+    pub(crate) fn current(&self) -> Settings {
+        self.store.current()
+    }
+
     /// The settings, if the settings page changed them since the last call.
     /// The new tab page and blocking already follow them; the caller applies
     /// the rest.

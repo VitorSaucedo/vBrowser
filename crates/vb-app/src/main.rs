@@ -15,6 +15,7 @@ mod settings;
 mod settings_api;
 mod shield;
 mod shortcuts;
+mod site_exceptions;
 mod tabs;
 mod ui;
 

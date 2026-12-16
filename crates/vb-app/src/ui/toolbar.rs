@@ -97,9 +97,7 @@ impl Toolbar {
                 ui.horizontal(|ui| {
                     for tab in chrome.tabs {
                         if Some(tab.tab) == chrome.active {
-                            let state = tab.state.as_ref();
-                            self.address
-                                .show(ui, widths.active, tab.tab, state, strings, actions);
+                            self.address.show(ui, widths.active, tab, strings, actions);
                         } else {
                             tab_strip::chip(ui, widths.chip, tab, strings, actions);
                         }

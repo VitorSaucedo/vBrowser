@@ -4,13 +4,15 @@
 use std::time::Instant;
 
 use vb_engine::{EngineEvent, PageState, WebAddress};
+use vb_storage::Blocking;
 use vb_tabs::TabId;
 
 use super::{APP_NAME, Running};
 use crate::history;
 use crate::pages;
 use crate::shortcuts::Command;
-use crate::ui::{Action, omnibox};
+use crate::site_exceptions;
+use crate::ui::{Action, SiteBlocking, SiteBlockingState, omnibox};
 
 impl Running {
     /// Reflects pages opened or closed by content in the tab strip.
@@ -80,6 +82,13 @@ impl Running {
             Action::NewTab => self.new_tab(),
             Action::CloseTab(tab) => self.close_tab(tab),
             Action::ActivateTab(tab) => self.activate_tab(tab),
+            Action::SetSiteBlocking { site, blocking } => {
+                let excepted = blocking == Blocking::Off;
+                match self.sites.set(&site, excepted, history::now()) {
+                    Ok(()) => self.engine.reload(),
+                    Err(error) => tracing::error!(%error, "could not change blocking on a site"),
+                }
+            }
         }
     }
 
@@ -132,5 +141,18 @@ impl Running {
             None => self.window.set_title(APP_NAME),
         }
         self.shown_title = title;
+    }
+
+    /// Blocking on the site of the page `state` shows, if it is a web page.
+    pub(super) fn site_blocking(&self, state: Option<&PageState>) -> Option<SiteBlocking> {
+        let site = site_exceptions::site_of(state?.url.as_deref()?)?;
+        let state = if self.live.current().blocking == Blocking::Off {
+            SiteBlockingState::OffEverywhere
+        } else if self.sites.is_excepted(&site) {
+            SiteBlockingState::OffHere
+        } else {
+            SiteBlockingState::On
+        };
+        Some(SiteBlocking { site, state })
     }
 }

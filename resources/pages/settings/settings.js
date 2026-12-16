@@ -59,12 +59,47 @@ form.addEventListener("change", async (event) => {
   }
 });
 
+// Sites where the user turned blocking off (from the shield in the address
+// bar); each can be turned back on here.
+const sites = document.getElementById("site-exceptions");
+
+/** Lists `answer.sites`, or says there are none. */
+function showSites(answer) {
+  const items = answer.sites.map((site) => {
+    const item = document.createElement("li");
+    const name = document.createElement("span");
+    name.textContent = site;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = sites.dataset.remove;
+    button.addEventListener("click", async () => {
+      try {
+        const query = new URLSearchParams({ site });
+        showSites(await call(`remove_site_exception?${query}`, "POST"));
+        report("saved");
+      } catch {
+        report("saveFailed");
+      }
+    });
+    item.append(name, button);
+    return item;
+  });
+  if (items.length === 0) {
+    const empty = document.createElement("li");
+    empty.className = "empty";
+    empty.textContent = sites.dataset.empty;
+    items.push(empty);
+  }
+  sites.replaceChildren(...items);
+}
+
 // Enter in a number field would submit the form and reload the page.
 form.addEventListener("submit", (event) => event.preventDefault());
 
 try {
   current = await call("settings", "GET");
   show(current);
+  showSites(await call("site_exceptions", "GET"));
 } catch {
   report("loadFailed");
 }

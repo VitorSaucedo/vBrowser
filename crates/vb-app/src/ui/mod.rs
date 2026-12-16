@@ -14,6 +14,7 @@ use std::sync::Arc;
 use egui::{Frame, LayerId, Margin, PaintCallback, Panel, Stroke};
 use egui_glow::{CallbackFn, EguiGlow, EventResponse};
 use vb_engine::{PageCompositor, PageRect, PageState, SurfaceSize};
+use vb_storage::{Blocking, Site};
 use vb_tabs::TabId;
 use vb_theme::{LIGHT, METRICS};
 use winit::event::WindowEvent;
@@ -38,6 +39,11 @@ pub(crate) enum Action {
     NewTab,
     CloseTab(TabId),
     ActivateTab(TabId),
+    /// Turn ad and tracker blocking on or off on a site, then reload.
+    SetSiteBlocking {
+        site: Site,
+        blocking: Blocking,
+    },
 }
 
 /// One tab as the UI shows it.
@@ -46,6 +52,27 @@ pub(crate) struct TabInfo {
     pub(crate) tab: TabId,
     /// `None` while the page has nothing to report yet.
     pub(crate) state: Option<PageState>,
+    /// Blocking on the page's site; only known for the active tab, and only
+    /// for web pages.
+    pub(crate) site: Option<SiteBlocking>,
+}
+
+/// Whether ads and trackers are blocked on the site of the active page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SiteBlocking {
+    pub(crate) site: Site,
+    pub(crate) state: SiteBlockingState,
+}
+
+/// See [`SiteBlocking`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SiteBlockingState {
+    /// Blocked, as everywhere.
+    On,
+    /// The user turned blocking off on this site.
+    OffHere,
+    /// Blocking is off everywhere, in the settings.
+    OffEverywhere,
 }
 
 /// What the browser chrome shows in one frame: the tabs in order and the active one.
@@ -118,6 +145,12 @@ impl Ui {
     /// Whether a UI widget (the address field) has keyboard focus.
     pub(crate) fn wants_keyboard(&self) -> bool {
         self.egui.egui_ctx.egui_wants_keyboard_input()
+    }
+
+    /// Whether the pointer is over the browser's own UI (the bar or a popup
+    /// over the page), so clicks there must not reach the page.
+    pub(crate) fn pointer_over_chrome(&self) -> bool {
+        self.egui.egui_ctx.is_pointer_over_egui()
     }
 
     /// Whether egui needs another frame, for example to animate the spinner.

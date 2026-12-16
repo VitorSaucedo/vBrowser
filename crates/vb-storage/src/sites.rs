@@ -1,5 +1,6 @@
 //! Sites where ad and tracker blocking is turned off by the user.
 
+use std::borrow::Borrow;
 use std::fmt;
 
 use rusqlite::params;
@@ -34,6 +35,13 @@ impl Site {
 
     /// The site as text, such as `example.com`.
     pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// Lets a set of sites be searched with a host as text, without allocating.
+impl Borrow<str> for Site {
+    fn borrow(&self) -> &str {
         &self.0
     }
 }
