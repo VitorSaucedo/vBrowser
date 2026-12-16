@@ -1,8 +1,9 @@
 //! Owns the Servo instance, the rendering surfaces and the open pages.
 
+use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use euclid::Scale;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
@@ -14,9 +15,10 @@ use crate::internal;
 use crate::pages::Pages;
 use crate::rendering::Surfaces;
 use crate::{
-    ElementHider, EngineConfig, EngineError, EngineEvent, EngineInput, EngineWaker, InternalPages,
-    PageCompositor, PageId, PageState, RequestFilter, ScaleFactor, SurfaceSize, SuspendedPage,
-    WebAddress,
+    ButtonState, ControlAnswer, ControlChange, ControlId, ElementHider, EngineConfig, EngineError,
+    EngineEvent, EngineInput, EngineWaker, InternalPages, PageCompositor, PageCursor, PageId,
+    PageState, PointerButton, RequestFilter, ScaleFactor, SurfaceSize, SuspendedPage,
+    ViewportPoint, WebAddress,
 };
 
 /// The browser engine attached to one native window, with any number of pages
@@ -31,7 +33,21 @@ pub struct Engine {
     pages: Rc<Pages>,
     active: Option<PageId>,
     window_focused: bool,
+    /// The last primary button press on a page, to repeat it once when
+    /// Servo closes a `<select>` list it just opened.
+    last_press: Cell<Option<Press>>,
 }
+
+/// A primary button press on a page.
+#[derive(Debug, Clone, Copy)]
+struct Press {
+    page: PageId,
+    point: ViewportPoint,
+    at: Instant,
+}
+
+/// How old a press may be and still be repeated.
+const REPEAT_PRESS_WITHIN: Duration = Duration::from_secs(1);
 
 impl Engine {
     /// Starts Servo and binds it to `window`, with the size, scale and page
@@ -81,6 +97,7 @@ impl Engine {
             pages,
             active: None,
             window_focused: true,
+            last_press: Cell::new(None),
         })
     }
 
@@ -198,6 +215,31 @@ impl Engine {
     pub fn spin(&self) {
         self.servo.spin_event_loop();
         self.pages.run_cosmetics();
+        if let Some(page) = self.pages.take_select_reopen() {
+            self.repeat_press(page);
+        }
+    }
+
+    /// Repeats the user's last click on `page` once, so a `<select>` list
+    /// that Servo closed as it took focus opens again
+    /// (see `Controls::take_select_reopen`).
+    fn repeat_press(&self, page: PageId) {
+        let Some(press) = self.last_press.take() else {
+            return;
+        };
+        let fresh = press.at.elapsed() < REPEAT_PRESS_WITHIN;
+        let Some(webview) = self.pages.get(page).filter(|_| press.page == page && fresh) else {
+            return;
+        };
+        tracing::debug!("reopening a <select> list closed as it took focus");
+        for state in [ButtonState::Pressed, ButtonState::Released] {
+            let input = EngineInput::PointerButton {
+                button: PointerButton::Primary,
+                state,
+                point: press.point,
+            };
+            webview.notify_input_event(input.into_servo());
+        }
     }
 
     /// When the engine has timed work to do (looking again for ads a page
@@ -269,6 +311,21 @@ impl Engine {
             if input.is_interaction() {
                 self.pages.on_interaction(&webview);
             }
+            if let (
+                Some(page),
+                EngineInput::PointerButton {
+                    button: PointerButton::Primary,
+                    state: ButtonState::Pressed,
+                    point,
+                },
+            ) = (self.active, &input)
+            {
+                self.last_press.set(Some(Press {
+                    page,
+                    point: *point,
+                    at: Instant::now(),
+                }));
+            }
             webview.notify_input_event(input.into_servo());
         }
     }
@@ -287,6 +344,33 @@ impl Engine {
         for webview in self.pages.all() {
             webview.set_hidpi_scale_factor(Scale::new(scale.get()));
         }
+    }
+
+    /// Controls pages asked to show, or withdrew, since the last call. Pages
+    /// wait for an answer to each one shown: see [`Engine::answer_control`].
+    pub fn take_control_changes(&self) -> Vec<ControlChange> {
+        self.pages.take_control_changes()
+    }
+
+    /// Answers a control a page asked to show. Ids no longer waiting are
+    /// ignored.
+    pub fn answer_control(&self, id: ControlId, answer: ControlAnswer) {
+        self.pages.answer_control(id, answer);
+    }
+
+    /// The pointer shape the active page asks for where the pointer is.
+    pub fn cursor(&self) -> PageCursor {
+        self.active_webview()
+            .map(|webview| webview.cursor().into())
+            .unwrap_or_default()
+    }
+
+    /// What the active page wants shown in the status area: usually the
+    /// address of the link under the pointer. Untrusted page content.
+    pub fn status_text(&self) -> Option<String> {
+        self.active_webview()?
+            .status_text()
+            .filter(|text| !text.is_empty())
     }
 
     fn active_webview(&self) -> Option<WebView> {

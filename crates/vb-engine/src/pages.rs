@@ -6,18 +6,18 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use euclid::Scale;
-use http::header::{CACHE_CONTROL, CONTENT_TYPE};
-use http::{HeaderMap, HeaderValue, StatusCode};
 use servo::{
-    ConsoleLogLevel, CreateNewWebViewRequest, LoadStatus, MediaSessionEvent,
-    MediaSessionPlaybackState, RenderingContext, WebResourceLoad, WebResourceResponse, WebView,
-    WebViewDelegate, WebViewId,
+    ConsoleLogLevel, CreateNewWebViewRequest, Cursor, EmbedderControl, EmbedderControlId,
+    LoadStatus, MediaSessionEvent, MediaSessionPlaybackState, RenderingContext, WebResourceLoad,
+    WebResourceResponse, WebView, WebViewDelegate, WebViewId,
 };
 use url::Url;
 
-use crate::api::{self, Access, ApiReply, InternalApi, Requested};
+use crate::api::{self, Access, InternalApi, Requested};
+use crate::controls::{ControlAnswer, ControlChange, ControlId, Controls};
 use crate::cosmetic::{Cosmetics, ElementHider};
 use crate::filter::{self, FilterDecision, RequestFilter, ResourceRequest};
+use crate::responses::{Blocked, respond, respond_empty_document};
 use crate::{EngineEvent, PageId, ScaleFactor};
 
 /// Every open web view, shared by the engine and Servo's delegate callbacks.
@@ -31,6 +31,8 @@ pub(crate) struct Pages {
     scale: Cell<ScaleFactor>,
     filter: Rc<dyn RequestFilter>,
     cosmetics: Cosmetics,
+    /// Controls pages asked to show and the user has not answered yet.
+    controls: Controls,
     /// Requests blocked per page since its last navigation started.
     blocked: RefCell<HashMap<WebViewId, u32>>,
     /// Each page's latest document: the last address it navigated to or
@@ -56,6 +58,7 @@ impl Pages {
             scale: Cell::new(scale),
             filter,
             cosmetics: Cosmetics::new(hider),
+            controls: Controls::default(),
             blocked: RefCell::default(),
             documents: RefCell::default(),
             api,
@@ -125,6 +128,7 @@ impl Pages {
     pub(crate) fn remove(&self, page: PageId) -> Option<WebView> {
         self.blocked.borrow_mut().remove(&page.0);
         self.cosmetics.forget(page.0);
+        self.controls.forget_page(page.0);
         self.views.borrow_mut().remove(&page.0)
     }
 
@@ -158,6 +162,21 @@ impl Pages {
         self.cosmetics.on_interaction(webview);
     }
 
+    /// Controls shown or hidden since the last call.
+    pub(crate) fn take_control_changes(&self) -> Vec<ControlChange> {
+        self.controls.take_changes()
+    }
+
+    /// See [`Controls::take_select_reopen`].
+    pub(crate) fn take_select_reopen(&self) -> Option<PageId> {
+        self.controls.take_select_reopen().map(PageId)
+    }
+
+    /// Sends the user's answer to a control.
+    pub(crate) fn answer_control(&self, id: ControlId, answer: ControlAnswer) {
+        self.controls.answer(id, answer);
+    }
+
     pub(crate) fn take_events(&self) -> Vec<EngineEvent> {
         std::mem::take(&mut *self.events.borrow_mut())
     }
@@ -175,6 +194,26 @@ impl WebViewDelegate for Pages {
 
     fn notify_url_changed(&self, webview: WebView, url: Url) {
         self.documents.borrow_mut().insert(webview.id(), url);
+        (self.request_redraw)();
+    }
+
+    /// The app reads the new cursor from the active page when it redraws.
+    fn notify_cursor_changed(&self, _webview: WebView, _cursor: Cursor) {
+        (self.request_redraw)();
+    }
+
+    /// The link under the pointer changed; read back when redrawing.
+    fn notify_status_text_changed(&self, _webview: WebView, _status: Option<String>) {
+        (self.request_redraw)();
+    }
+
+    fn show_embedder_control(&self, webview: WebView, control: EmbedderControl) {
+        self.controls.show(webview.id(), control);
+        (self.request_redraw)();
+    }
+
+    fn hide_embedder_control(&self, _webview: WebView, control: EmbedderControlId) {
+        self.controls.hide(control);
         (self.request_redraw)();
     }
 
@@ -282,92 +321,6 @@ impl WebViewDelegate for Pages {
                 page: PageId(webview.id()),
                 playing: matches!(state, MediaSessionPlaybackState::Playing),
             });
-        }
-    }
-}
-
-/// How a blocked request is answered.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Blocked {
-    /// A network error, which the page handles like any failed load.
-    Cancel,
-    /// An empty HTML document. For frames: a cancelled frame load never
-    /// finishes in Servo 0.9.0, so the page holding it never fires `load`
-    /// nor reaches `LoadStatus::Complete` (and step 2 of element hiding
-    /// never runs).
-    EmptyDocument,
-}
-
-impl Blocked {
-    fn answer(kind: filter::ResourceKind) -> Self {
-        match kind {
-            filter::ResourceKind::Subdocument => Self::EmptyDocument,
-            _ => Self::Cancel,
-        }
-    }
-}
-
-/// Answers a blocked frame with an empty HTML document, never cached.
-fn respond_empty_document(load: WebResourceLoad, url: Url) {
-    let mut headers = HeaderMap::new();
-    headers.insert(
-        CONTENT_TYPE,
-        HeaderValue::from_static("text/html; charset=utf-8"),
-    );
-    headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
-    let response = WebResourceResponse::new(url)
-        .status_code(StatusCode::OK)
-        .status_message(b"OK".to_vec())
-        .headers(headers);
-    load.intercept(response).finish();
-}
-
-/// Sends an API reply. Never cached: the state behind it changes.
-fn respond(load: WebResourceLoad, url: Url, reply: ApiReply) {
-    let (status, body) = match reply {
-        ApiReply::Json(json) => (StatusCode::OK, json.into_bytes()),
-        ApiReply::BadRequest => (StatusCode::BAD_REQUEST, Vec::new()),
-        ApiReply::NotFound => (StatusCode::NOT_FOUND, Vec::new()),
-        ApiReply::Failed => (StatusCode::INTERNAL_SERVER_ERROR, Vec::new()),
-    };
-    let mut headers = HeaderMap::new();
-    headers.insert(
-        CONTENT_TYPE,
-        HeaderValue::from_static("application/json; charset=utf-8"),
-    );
-    headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
-    let response = WebResourceResponse::new(url)
-        .status_code(status)
-        .status_message(status.canonical_reason().unwrap_or("").into())
-        .headers(headers);
-    let mut intercepted = load.intercept(response);
-    intercepted.send_body_data(body);
-    intercepted.finish();
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::filter::ResourceKind;
-
-    #[test]
-    fn blocked_frames_get_an_empty_document_so_their_page_finishes_loading() {
-        assert_eq!(
-            Blocked::answer(ResourceKind::Subdocument),
-            Blocked::EmptyDocument
-        );
-        for kind in [
-            ResourceKind::Script,
-            ResourceKind::Stylesheet,
-            ResourceKind::Image,
-            ResourceKind::Font,
-            ResourceKind::Media,
-            ResourceKind::Xhr,
-            ResourceKind::WebSocket,
-            ResourceKind::Ping,
-            ResourceKind::Other,
-        ] {
-            assert_eq!(Blocked::answer(kind), Blocked::Cancel, "{kind:?}");
         }
     }
 }

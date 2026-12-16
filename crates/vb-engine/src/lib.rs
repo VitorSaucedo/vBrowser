@@ -5,6 +5,7 @@
 
 mod api;
 mod config;
+mod controls;
 mod cosmetic;
 mod engine;
 mod error;
@@ -15,11 +16,16 @@ mod page;
 mod pages;
 mod preferences;
 mod rendering;
+mod responses;
 mod types;
 mod waker;
 
 pub use api::{ApiCall, ApiMethod, ApiReply, InternalApi, NoApi};
 pub use config::{EngineConfig, WebStorage};
+pub use controls::{
+    ControlAnswer, ControlChange, ControlId, ControlKind, DialogKind, FileRequest, MenuAction,
+    MenuItem, PageControl, PageCursor, SelectEntry, SelectList, ViewportRect,
+};
 pub use cosmetic::{ElementHider, PageClasses};
 pub use engine::Engine;
 pub use error::EngineError;
