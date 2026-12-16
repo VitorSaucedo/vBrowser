@@ -9,6 +9,7 @@ mod pages;
 mod profile;
 mod running;
 mod settings;
+mod settings_api;
 mod shield;
 mod shortcuts;
 mod tabs;
@@ -107,7 +108,7 @@ impl ApplicationHandler<EngineWake> for App {
     }
 
     fn user_event(&mut self, _event_loop: &ActiveEventLoop, _event: EngineWake) {
-        if let AppState::Running(running) = &self.state {
+        if let AppState::Running(running) = &mut self.state {
             running.spin();
         }
     }

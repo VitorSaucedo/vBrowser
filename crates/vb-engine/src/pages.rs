@@ -269,6 +269,7 @@ fn respond(load: WebResourceLoad, url: Url, reply: ApiReply) {
         ApiReply::Json(json) => (StatusCode::OK, json.into_bytes()),
         ApiReply::BadRequest => (StatusCode::BAD_REQUEST, Vec::new()),
         ApiReply::NotFound => (StatusCode::NOT_FOUND, Vec::new()),
+        ApiReply::Failed => (StatusCode::INTERNAL_SERVER_ERROR, Vec::new()),
     };
     let mut headers = HeaderMap::new();
     headers.insert(

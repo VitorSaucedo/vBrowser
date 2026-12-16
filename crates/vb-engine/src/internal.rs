@@ -80,7 +80,9 @@ impl ProtocolHandler for InternalProtocol {
 
     /// Module scripts are fetched in CORS mode, and `vbrowser://` URLs have an
     /// opaque origin, so without this a page could not load its own modules.
-    /// It also lets web pages read these files: they must never hold user data.
+    /// Web pages may not read these files: `api::access` refuses their
+    /// requests before they get here. User data still only goes through an
+    /// internal page's API, never into these files.
     fn is_fetchable(&self) -> bool {
         true
     }

@@ -49,6 +49,8 @@ pub enum ApiReply {
     BadRequest,
     /// No such endpoint.
     NotFound,
+    /// The call was valid but the browser could not carry it out.
+    Failed,
 }
 
 /// Answers the API calls of internal pages.

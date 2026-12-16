@@ -1,14 +1,13 @@
 //! Everything that exists while the browser window is open: engine, UI and tabs.
 
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use anyhow::Context as _;
 use vb_engine::{
-    Engine, EngineConfig, EngineEvent, EngineWaker, NoApi, PageState, ScaleFactor, SearchEngine,
+    Engine, EngineConfig, EngineEvent, EngineWaker, PageState, ScaleFactor, SearchEngine,
     SurfaceSize, WebAddress,
 };
-use vb_shield::Shield;
 use vb_storage::Blocking;
 use vb_tabs::TabId;
 use winit::dpi::PhysicalSize;
@@ -19,10 +18,11 @@ use winit::window::{Window, WindowId};
 use crate::EngineWake;
 use crate::i18n::Strings;
 use crate::input::InputTranslator;
-use crate::pages::{self, BundledPages};
+use crate::pages::{self, BundledPages, SharedSearch};
 use crate::profile::Startup;
-use crate::settings;
-use crate::shield::ShieldBlocker;
+use crate::settings::{self, LiveSettings};
+use crate::settings_api::{SettingsApi, SettingsStore};
+use crate::shield::{self as blocker, ShieldBlocker};
 use crate::shortcuts::{self, Command};
 use crate::tabs::BrowserTabs;
 use crate::ui::{Action, Chrome, Ui, omnibox};
@@ -43,6 +43,8 @@ pub(crate) struct Running {
     start_page: WebAddress,
     /// Search for address field text that is not an address.
     search: SearchEngine,
+    /// Settings changed by the settings page, applied as they arrive.
+    live: LiveSettings,
     /// Page title currently shown in the window title, to avoid redundant updates.
     shown_title: Option<String>,
     /// The last tab was closed; the window should close.
@@ -61,9 +63,10 @@ impl Running {
     ) -> anyhow::Result<Self> {
         let strings = Strings::load()?;
         let search = settings::search_engine(startup.settings.search);
+        let shared_search = SharedSearch::new(search);
         let start_page = WebAddress::parse(pages::NEW_TAB).context("invalid start page")?;
         let internal_pages =
-            BundledPages::new(&strings, search).context("invalid internal page")?;
+            BundledPages::new(&strings, shared_search.clone()).context("invalid internal page")?;
         let attributes = Window::default_attributes().with_title(APP_NAME);
         let window = Rc::new(
             event_loop
@@ -80,11 +83,12 @@ impl Running {
         let redraw_target = Rc::clone(&window);
         let (shield, shield_load_time) = match startup.settings.blocking {
             Blocking::On => {
-                let (shield, elapsed) = load_shield()?;
-                (shield, Some(elapsed))
+                let (shield, elapsed) = blocker::load_bundled()?;
+                (ShieldBlocker::new(shield), Some(elapsed))
             }
             Blocking::Off => (ShieldBlocker::off(), None),
         };
+        let store = Rc::new(SettingsStore::new(startup.settings, startup.database));
         let config = EngineConfig {
             size: surface_size(window.inner_size()),
             scale: ScaleFactor::new(window.scale_factor())?,
@@ -95,8 +99,8 @@ impl Running {
             config,
             waker,
             internal_pages,
-            shield,
-            NoApi,
+            shield.clone(),
+            SettingsApi(Rc::clone(&store)),
             move || redraw_target.request_redraw(),
         )
         .context("could not start the engine")?;
@@ -115,9 +119,10 @@ impl Running {
             engine,
             window,
             input: InputTranslator::default(),
-            tabs: BrowserTabs::new(settings::suspension_policy(&startup.settings)),
+            tabs: BrowserTabs::new(settings::suspension_policy(&store.current())),
             start_page,
             search,
+            live: LiveSettings::new(store, shield, shared_search),
             shown_title: None,
             exit_requested: false,
         };
@@ -139,9 +144,14 @@ impl Running {
         self.window.id() == id
     }
 
-    /// Lets Servo process pending work.
-    pub(crate) fn spin(&self) {
+    /// Lets Servo process pending work, then applies the settings the
+    /// settings page changed meanwhile.
+    pub(crate) fn spin(&mut self) {
         self.engine.spin();
+        if let Some(changed) = self.live.take_change() {
+            self.search = settings::search_engine(changed.search);
+            self.tabs.set_policy(settings::suspension_policy(&changed));
+        }
     }
 
     /// Suspends idle tabs and returns when to check again (`None`: no tab
@@ -285,6 +295,10 @@ impl Running {
                 }
             }
             Command::FocusAddress => self.ui.focus_address(),
+            Command::OpenSettings => match WebAddress::parse(pages::SETTINGS) {
+                Ok(address) => self.open_tab_at(address),
+                Err(error) => tracing::error!(%error, "invalid settings page address"),
+            },
         }
     }
 
@@ -355,14 +369,6 @@ impl Drop for Running {
             Err(error) => tracing::warn!(%error, "could not free UI resources"),
         }
     }
-}
-
-/// The ad and tracker blocker with the bundled lists, and how long loading
-/// took, since it runs on every startup.
-fn load_shield() -> anyhow::Result<(ShieldBlocker, Duration)> {
-    let started = Instant::now();
-    let shield = Shield::bundled().context("could not start ad and tracker blocking")?;
-    Ok((ShieldBlocker::new(shield), started.elapsed()))
 }
 
 fn surface_size(size: PhysicalSize<u32>) -> SurfaceSize {

@@ -1,11 +1,67 @@
 //! Turns the stored settings (`vb-storage`) into the engine's and the tabs'
-//! own types (ARQ-02: those crates do not know about storage).
+//! own types (ARQ-02: those crates do not know about storage), and applies
+//! the changes made on the settings page while the browser runs.
 
+use std::rc::Rc;
 use std::time::Duration;
 
 use vb_engine::SearchEngine;
-use vb_storage::{SearchProvider, Settings};
+use vb_storage::{Blocking, SearchProvider, Settings};
 use vb_tabs::SuspensionPolicy;
+
+use crate::pages::SharedSearch;
+use crate::settings_api::SettingsStore;
+use crate::shield::{self, ShieldBlocker};
+
+/// The settings the settings page changes, and the parts of the browser that
+/// follow them without the window's help: the new tab page and the blocker.
+#[derive(Debug)]
+pub(crate) struct LiveSettings {
+    store: Rc<SettingsStore>,
+    shield: ShieldBlocker,
+    search: SharedSearch,
+}
+
+impl LiveSettings {
+    pub(crate) fn new(
+        store: Rc<SettingsStore>,
+        shield: ShieldBlocker,
+        search: SharedSearch,
+    ) -> Self {
+        Self {
+            store,
+            shield,
+            search,
+        }
+    }
+
+    /// The settings, if the settings page changed them since the last call.
+    /// The new tab page and blocking already follow them; the caller applies
+    /// the rest.
+    pub(crate) fn take_change(&self) -> Option<Settings> {
+        let settings = self.store.take_change()?;
+        self.search.set(search_engine(settings.search));
+        self.set_blocking(settings.blocking);
+        Some(settings)
+    }
+
+    fn set_blocking(&self, blocking: Blocking) {
+        match (blocking, self.shield.is_on()) {
+            (Blocking::On, false) => match shield::load_bundled() {
+                Ok((loaded, elapsed)) => {
+                    self.shield.set(Some(loaded));
+                    tracing::info!(?elapsed, "filter engine loaded");
+                }
+                Err(error) => tracing::error!(%error, "could not turn blocking on"),
+            },
+            (Blocking::Off, true) => {
+                self.shield.set(None);
+                tracing::info!("ad and tracker blocking is off");
+            }
+            (Blocking::On, true) | (Blocking::Off, false) => {}
+        }
+    }
+}
 
 /// The search engine for address field text that is not an address.
 pub(crate) fn search_engine(provider: SearchProvider) -> SearchEngine {

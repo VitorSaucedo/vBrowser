@@ -4,6 +4,8 @@ mod template;
 mod theme_css;
 
 use std::borrow::Cow;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use vb_engine::{InternalPages, InternalResource, SearchEngine};
 use vb_theme::LIGHT;
@@ -14,6 +16,9 @@ use crate::i18n::Strings;
 /// Address of the new tab page, opened at startup and in every new tab.
 pub(crate) const NEW_TAB: &str = "vbrowser://newtab";
 
+/// Address of the settings page.
+pub(crate) const SETTINGS: &str = "vbrowser://settings/";
+
 const HTML: &str = "text/html; charset=utf-8";
 const CSS: &str = "text/css; charset=utf-8";
 const JAVASCRIPT: &str = "text/javascript; charset=utf-8";
@@ -22,40 +27,102 @@ const FONT: &str = "font/ttf";
 const NEW_TAB_HTML: &str = include_str!("../../../../resources/pages/newtab/index.html");
 const NEW_TAB_CSS: &str = include_str!("../../../../resources/pages/newtab/newtab.css");
 const NEW_TAB_JS: &str = include_str!("../../../../resources/pages/newtab/newtab.js");
+const SETTINGS_HTML: &str = include_str!("../../../../resources/pages/settings/index.html");
+const SETTINGS_CSS: &str = include_str!("../../../../resources/pages/settings/settings.css");
+const SETTINGS_JS: &str = include_str!("../../../../resources/pages/settings/settings.js");
 
 /// Whether `url` is the new tab page, whose address the address field hides.
 pub(crate) fn is_new_tab(url: &str) -> bool {
     url.trim_end_matches('/') == NEW_TAB
 }
 
-/// Every internal page, with texts and theme filled in once at startup.
+/// The search engine the new tab page submits to. Clones share the value,
+/// which the settings change while Servo's network threads read it.
+#[derive(Debug, Clone)]
+pub(crate) struct SharedSearch(Arc<AtomicUsize>);
+
+impl SharedSearch {
+    pub(crate) fn new(search: SearchEngine) -> Self {
+        Self(Arc::new(AtomicUsize::new(engine_index(search))))
+    }
+
+    pub(crate) fn set(&self, search: SearchEngine) {
+        self.0.store(engine_index(search), Ordering::Relaxed);
+    }
+
+    /// Index of the current engine in [`SearchEngine::ALL`].
+    fn index(&self) -> usize {
+        self.0.load(Ordering::Relaxed)
+    }
+}
+
+fn engine_index(search: SearchEngine) -> usize {
+    // `ALL` lists every engine, so the fallback is never used.
+    SearchEngine::ALL
+        .iter()
+        .position(|engine| *engine == search)
+        .unwrap_or(0)
+}
+
+/// The new tab placeholder that names `search`.
+fn search_hint_key(search: SearchEngine) -> &'static str {
+    match search {
+        SearchEngine::Google => "search_hint_google",
+        SearchEngine::DuckDuckGo => "search_hint_duckduckgo",
+    }
+}
+
+/// Every internal page, with texts and theme filled in once at startup. The
+/// new tab page is rendered once per search engine.
 #[derive(Debug)]
 pub(crate) struct BundledPages {
-    new_tab_html: String,
+    /// In the order of [`SearchEngine::ALL`].
+    new_tab_html: Vec<String>,
+    settings_html: String,
     theme_css: String,
+    search: SharedSearch,
 }
 
 impl BundledPages {
     /// Renders the pages with `strings`; fails on a placeholder with no text.
-    pub(crate) fn new(strings: &Strings, search: SearchEngine) -> anyhow::Result<Self> {
-        let lookup = |key: &str| match key {
-            "search_action" => Some(search.form_action()),
-            "search_field" => Some(search.query_field()),
-            other => strings.lookup(other),
-        };
+    /// The new tab page follows `search`.
+    pub(crate) fn new(strings: &Strings, search: SharedSearch) -> anyhow::Result<Self> {
+        let new_tab_html = SearchEngine::ALL
+            .into_iter()
+            .map(|engine| {
+                template::render(NEW_TAB_HTML, |key| match key {
+                    "search_action" => Some(engine.form_action()),
+                    "search_field" => Some(engine.query_field()),
+                    "search_hint" => strings.lookup(search_hint_key(engine)),
+                    other => strings.lookup(other),
+                })
+            })
+            .collect::<anyhow::Result<_>>()?;
         Ok(Self {
-            new_tab_html: template::render(NEW_TAB_HTML, lookup)?,
+            new_tab_html,
+            settings_html: template::render(SETTINGS_HTML, |key| strings.lookup(key))?,
             theme_css: theme_css::theme_css(&LIGHT),
+            search,
         })
+    }
+
+    fn new_tab_html(&self) -> &str {
+        self.new_tab_html
+            .get(self.search.index())
+            .or_else(|| self.new_tab_html.first())
+            .map_or("", String::as_str)
     }
 }
 
 impl InternalPages for BundledPages {
     fn get(&self, host: &str, path: &str) -> Option<InternalResource> {
         let (bytes, mime): (Cow<'static, [u8]>, _) = match (host, path) {
-            ("newtab", "") => (self.new_tab_html.clone().into_bytes().into(), HTML),
+            ("newtab", "") => (self.new_tab_html().to_owned().into_bytes().into(), HTML),
             ("newtab", "newtab.css") => (NEW_TAB_CSS.as_bytes().into(), CSS),
             ("newtab", "newtab.js") => (NEW_TAB_JS.as_bytes().into(), JAVASCRIPT),
+            ("settings", "") => (self.settings_html.clone().into_bytes().into(), HTML),
+            ("settings", "settings.css") => (SETTINGS_CSS.as_bytes().into(), CSS),
+            ("settings", "settings.js") => (SETTINGS_JS.as_bytes().into(), JAVASCRIPT),
             ("shared", "theme.css") => (self.theme_css.clone().into_bytes().into(), CSS),
             ("shared", "fonts/Inter-Regular.ttf") => (fonts::INTER.into(), FONT),
             ("shared", "fonts/SpaceGrotesk-Medium.ttf") => {
@@ -71,20 +138,60 @@ impl InternalPages for BundledPages {
 mod tests {
     use super::*;
 
-    const SEARCH: SearchEngine = SearchEngine::Google;
-
     fn pages() -> BundledPages {
-        BundledPages::new(&Strings::load().unwrap(), SEARCH).unwrap()
+        BundledPages::new(
+            &Strings::load().unwrap(),
+            SharedSearch::new(SearchEngine::Google),
+        )
+        .unwrap()
+    }
+
+    fn html(pages: &BundledPages, host: &str) -> String {
+        let page = pages.get(host, "").unwrap();
+        assert_eq!(page.mime, HTML);
+        String::from_utf8(page.bytes.into_owned()).unwrap()
     }
 
     #[test]
     fn new_tab_renders_with_shipped_strings() {
-        let page = pages().get("newtab", "").unwrap();
-        let html = String::from_utf8(page.bytes.into_owned()).unwrap();
-        assert_eq!(page.mime, HTML);
+        let html = html(&pages(), "newtab");
         assert!(!html.contains("{{"), "unfilled placeholder");
         assert!(html.contains("<title>Nova aba</title>"));
         assert!(html.contains(r#"action="https://www.google.com/search""#));
+        assert!(html.contains("Pesquisar no Google"));
+        assert!(html.contains(r#"href="vbrowser://settings/""#));
+    }
+
+    #[test]
+    fn new_tab_follows_the_search_setting() {
+        let search = SharedSearch::new(SearchEngine::Google);
+        let pages = BundledPages::new(&Strings::load().unwrap(), search.clone()).unwrap();
+        search.set(SearchEngine::DuckDuckGo);
+        let html = html(&pages, "newtab");
+        assert!(html.contains(r#"action="https://duckduckgo.com/""#));
+        assert!(html.contains("Pesquisar no DuckDuckGo"));
+    }
+
+    #[test]
+    fn settings_page_renders_with_shipped_strings() {
+        let html = html(&pages(), "settings");
+        assert!(!html.contains("{{"), "unfilled placeholder");
+        assert!(html.contains("<title>Configurações</title>"));
+        for name in [
+            "search",
+            "blocking",
+            "suspend_after_minutes",
+            "max_live_tabs",
+        ] {
+            assert!(html.contains(&format!(r#"name="{name}""#)), "{name}");
+        }
+    }
+
+    #[test]
+    fn every_engine_has_an_index() {
+        for (index, engine) in SearchEngine::ALL.into_iter().enumerate() {
+            assert_eq!(engine_index(engine), index);
+        }
     }
 
     #[test]
@@ -93,6 +200,8 @@ mod tests {
         for (host, path) in [
             ("newtab", "newtab.css"),
             ("newtab", "newtab.js"),
+            ("settings", "settings.css"),
+            ("settings", "settings.js"),
             ("shared", "theme.css"),
             ("shared", "fonts/Inter-Regular.ttf"),
             ("shared", "fonts/SpaceGrotesk-Medium.ttf"),
@@ -109,7 +218,7 @@ mod tests {
     fn unknown_files_are_not_served() {
         let pages = pages();
         assert!(pages.get("newtab", "missing.js").is_none());
-        assert!(pages.get("settings", "").is_none());
+        assert!(pages.get("settings", "api/settings").is_none());
         assert!(pages.get("shared", "../newtab").is_none());
     }
 

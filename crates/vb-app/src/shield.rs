@@ -1,6 +1,12 @@
 //! Connects the ad and tracker blocker (`vb-shield`) to the engine's request
 //! filter (ARQ-03) and element hiding hooks.
 
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+use anyhow::Context as _;
+
 use vb_engine::{
     ElementHider, FilterDecision, PageClasses, RequestFilter, ResourceKind, ResourceRequest, Url,
 };
@@ -8,30 +14,53 @@ use vb_shield::{Decision, Shield};
 
 /// The engine's request filter and element hider, backed by a [`Shield`],
 /// or allowing and showing everything when blocking is off.
-#[derive(Debug)]
-pub(crate) struct ShieldBlocker(Option<Shield>);
+///
+/// Clones share the shield, so the browser keeps one to turn blocking on and
+/// off while the engine uses another. Used on the UI thread only.
+#[derive(Debug, Clone)]
+pub(crate) struct ShieldBlocker(Rc<RefCell<Option<Shield>>>);
 
 impl ShieldBlocker {
     /// Blocks what `shield` blocks.
     pub(crate) fn new(shield: Shield) -> Self {
-        Self(Some(shield))
+        Self(Rc::new(RefCell::new(Some(shield))))
     }
 
     /// Blocks nothing; no filter engine is loaded, which saves its memory.
     pub(crate) fn off() -> Self {
-        Self(None)
+        Self(Rc::default())
     }
+
+    /// Starts blocking with `shield`, or stops and frees the filter engine.
+    /// Pages already loaded keep what was blocked or hidden.
+    pub(crate) fn set(&self, shield: Option<Shield>) {
+        *self.0.borrow_mut() = shield;
+    }
+
+    /// Whether a filter engine is loaded.
+    pub(crate) fn is_on(&self) -> bool {
+        self.0.borrow().is_some()
+    }
+}
+
+/// The filter engine with the bundled lists, and how long loading took,
+/// since it runs on every startup.
+pub(crate) fn load_bundled() -> anyhow::Result<(Shield, Duration)> {
+    let started = Instant::now();
+    let shield = Shield::bundled().context("could not start ad and tracker blocking")?;
+    Ok((shield, started.elapsed()))
 }
 
 impl ElementHider for ShieldBlocker {
     fn page_selectors(&self, page_url: &Url) -> Vec<String> {
         self.0
+            .borrow()
             .as_ref()
             .map_or_else(Vec::new, |shield| shield.page_selectors(page_url.as_str()))
     }
 
     fn class_id_selectors(&self, page_url: &Url, found: &PageClasses) -> Vec<String> {
-        self.0.as_ref().map_or_else(Vec::new, |shield| {
+        self.0.borrow().as_ref().map_or_else(Vec::new, |shield| {
             shield.class_id_selectors(page_url.as_str(), &found.classes, &found.ids)
         })
     }
@@ -39,7 +68,8 @@ impl ElementHider for ShieldBlocker {
 
 impl RequestFilter for ShieldBlocker {
     fn check(&self, request: &ResourceRequest<'_>) -> FilterDecision {
-        let Some(shield) = &self.0 else {
+        let shield = self.0.borrow();
+        let Some(shield) = shield.as_ref() else {
             return FilterDecision::Allow;
         };
         let page_url = request.page_url.map_or("", |url| url.as_str());
@@ -117,6 +147,26 @@ mod tests {
             ids: Vec::new(),
         };
         assert!(blocker.class_id_selectors(&page, &found).is_empty());
+    }
+
+    #[test]
+    fn clones_share_the_switch() {
+        let blocker = ShieldBlocker::off();
+        let engine_side = blocker.clone();
+        let ad = "https://ads.example/a.js";
+        let page = Some("https://news.example/");
+        blocker.set(Some(Shield::from_lists(&["||ads.example^$script"])));
+        assert!(engine_side.is_on());
+        assert_eq!(
+            check(&engine_side, ad, page, ResourceKind::Script),
+            FilterDecision::Block
+        );
+        blocker.set(None);
+        assert!(!engine_side.is_on());
+        assert_eq!(
+            check(&engine_side, ad, page, ResourceKind::Script),
+            FilterDecision::Allow
+        );
     }
 
     #[test]

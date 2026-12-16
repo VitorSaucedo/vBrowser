@@ -12,7 +12,8 @@ untitled = Sem título
 
 # Página de nova aba (vbrowser://newtab)
 search = Pesquisar
-search_hint = Pesquisar no Google
+search_hint_google = Pesquisar no Google
+search_hint_duckduckgo = Pesquisar no DuckDuckGo
 greeting_morning = Bom dia
 greeting_afternoon = Boa tarde
 greeting_evening = Boa noite
@@ -20,3 +21,21 @@ greeting_evening = Boa noite
 # Bloqueio de anúncios e rastreadores (o número vem antes do texto)
 blocked_one = anúncio ou rastreador bloqueado nesta página
 blocked_many = anúncios e rastreadores bloqueados nesta página
+
+# Página de configurações (vbrowser://settings)
+settings = Configurações
+settings_search = Busca
+settings_search_engine = Mecanismo de busca
+engine_google = Google
+engine_duckduckgo = DuckDuckGo
+settings_privacy = Privacidade
+settings_blocking = Bloquear anúncios e rastreadores
+settings_blocking_hint = Vale para as páginas carregadas depois da mudança.
+settings_tabs = Abas
+settings_suspend_after = Suspender abas paradas depois de (minutos, 1 a 1440)
+settings_max_live_tabs = Máximo de abas ativas (1 a 50)
+settings_tabs_hint = Abas suspensas liberam memória e recarregam quando você volta a elas.
+settings_saved = Configuração salva.
+settings_invalid = Valor inválido: a configuração anterior foi mantida.
+settings_save_failed = Não foi possível salvar a configuração.
+settings_load_failed = Não foi possível carregar as configurações.
