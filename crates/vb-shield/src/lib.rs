@@ -4,16 +4,23 @@
 //! `resources/filters/` (EasyList, EasyPrivacy and EasyList Portuguese). It
 //! decides which requests load ([`Shield::check`]) and which page elements
 //! are hidden ([`Shield::page_selectors`], [`Shield::class_id_selectors`]).
+//!
+//! Lists are updated by download: [`verify`] decides whether a downloaded
+//! list may replace the copy in use, and [`CompiledEngine`] builds an engine
+//! from list texts off the UI thread.
 
+mod compiled;
 mod cosmetic;
+mod header;
 mod rules;
+mod update;
 
 use adblock::Engine;
 use adblock::request::Request;
 
-/// The engine for the bundled lists, built and serialized by `build.rs`.
-/// See `resources/filters/README.md` for the lists' source and license.
-const BUNDLED_ENGINE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/bundled.dat"));
+pub use compiled::{CompiledEngine, bundled_expires, bundled_facts};
+pub use header::{FilterList, HeaderError, ListHeader, ListVersion, parse_header, rule_count};
+pub use update::{ListError, ListFacts, MAX_LIST_BYTES, Verdict, VerifiedList, verify};
 
 /// Why the shield could not start.
 #[derive(Debug, thiserror::Error)]
@@ -21,6 +28,9 @@ pub enum ShieldError {
     /// The engine embedded at build time could not be loaded.
     #[error("the bundled filter engine cannot be loaded: {0}")]
     BundledEngine(String),
+    /// An engine compiled from downloaded lists could not be loaded.
+    #[error("the stored filter engine cannot be loaded: {0}")]
+    CompiledEngine(String),
 }
 
 /// What a page is loading, as filter lists distinguish it.
@@ -90,16 +100,6 @@ pub struct Shield {
 }
 
 impl Shield {
-    /// A shield with the bundled lists (see `resources/filters/`), loaded from the
-    /// engine `build.rs` prepared, so no list is parsed at startup.
-    pub fn bundled() -> Result<Self, ShieldError> {
-        let mut engine = Engine::default();
-        engine
-            .deserialize(BUNDLED_ENGINE)
-            .map_err(|error| ShieldError::BundledEngine(format!("{error:?}")))?;
-        Ok(Self { engine })
-    }
-
     /// A shield with the network and element hiding rules of the given lists,
     /// in Adblock Plus syntax. Lines that do not parse are skipped.
     pub fn from_lists(lists: &[&str]) -> Self {
