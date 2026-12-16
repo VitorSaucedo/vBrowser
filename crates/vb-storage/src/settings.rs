@@ -44,6 +44,18 @@ pub enum FilterUpdates {
     Off,
 }
 
+/// Light or dark look, for the browser and for pages that offer both.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Appearance {
+    /// Follow the system's light or dark preference.
+    #[default]
+    System,
+    /// Always light.
+    Light,
+    /// Always dark.
+    Dark,
+}
+
 /// Minutes an inactive tab may stay unused before it is suspended, from 1 to
 /// 1440 (a day).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -110,6 +122,8 @@ pub struct Settings {
     pub history: HistoryRecording,
     /// Whether filter lists are updated by download.
     pub filter_updates: FilterUpdates,
+    /// Light or dark look.
+    pub appearance: Appearance,
 }
 
 /// Storage keys. Renaming one loses the stored value: add a new key instead.
@@ -119,6 +133,7 @@ const SUSPEND_AFTER: &str = "suspend_after_minutes";
 const MAX_LIVE_TABS: &str = "max_live_tabs";
 const HISTORY: &str = "history";
 const FILTER_UPDATES: &str = "filter_updates";
+const APPEARANCE: &str = "appearance";
 
 /// Why [`Settings::set`] refused a change.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -140,7 +155,7 @@ impl Settings {
     /// let pairs = Settings::default().to_pairs();
     /// assert_eq!(pairs[0], ("search", "google".to_owned()));
     /// ```
-    pub fn to_pairs(self) -> [(&'static str, String); 6] {
+    pub fn to_pairs(self) -> [(&'static str, String); 7] {
         let search = match self.search {
             SearchProvider::Google => "google",
             SearchProvider::DuckDuckGo => "duckduckgo",
@@ -157,6 +172,11 @@ impl Settings {
             FilterUpdates::On => "on",
             FilterUpdates::Off => "off",
         };
+        let appearance = match self.appearance {
+            Appearance::System => "system",
+            Appearance::Light => "light",
+            Appearance::Dark => "dark",
+        };
         [
             (SEARCH, search.to_owned()),
             (BLOCKING, blocking.to_owned()),
@@ -164,6 +184,7 @@ impl Settings {
             (MAX_LIVE_TABS, self.max_live_tabs.get().to_string()),
             (HISTORY, history.to_owned()),
             (FILTER_UPDATES, filter_updates.to_owned()),
+            (APPEARANCE, appearance.to_owned()),
         ]
     }
 
@@ -193,6 +214,7 @@ impl Settings {
                 .map(|v| self.max_live_tabs = v),
             HISTORY => parse_history(value).map(|v| self.history = v),
             FILTER_UPDATES => parse_filter_updates(value).map(|v| self.filter_updates = v),
+            APPEARANCE => parse_appearance(value).map(|v| self.appearance = v),
             _ => return Err(SettingError::UnknownKey),
         };
         valid.ok_or(SettingError::InvalidValue)
@@ -250,6 +272,15 @@ fn parse_filter_updates(value: &str) -> Option<FilterUpdates> {
     }
 }
 
+fn parse_appearance(value: &str) -> Option<Appearance> {
+    match value {
+        "system" => Some(Appearance::System),
+        "light" => Some(Appearance::Light),
+        "dark" => Some(Appearance::Dark),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -262,6 +293,7 @@ mod tests {
             max_live_tabs: LiveTabs::new(3).unwrap(),
             history: HistoryRecording::Off,
             filter_updates: FilterUpdates::Off,
+            appearance: Appearance::Dark,
         }
     }
 
@@ -272,6 +304,7 @@ mod tests {
         assert_eq!(defaults.blocking, Blocking::On);
         assert_eq!(defaults.history, HistoryRecording::On);
         assert_eq!(defaults.filter_updates, FilterUpdates::On);
+        assert_eq!(defaults.appearance, Appearance::System);
         assert_eq!(defaults.suspend_after.get(), 20);
         assert_eq!(defaults.max_live_tabs.get(), 6);
     }
@@ -300,6 +333,7 @@ mod tests {
             ("blocking", "ON"),
             ("suspend_after_minutes", "0"),
             ("max_live_tabs", "-1"),
+            ("appearance", "sepia"),
         ]);
         assert_eq!(settings, Settings::default());
         assert_eq!(
@@ -308,7 +342,8 @@ mod tests {
                 "search",
                 "blocking",
                 "suspend_after_minutes",
-                "max_live_tabs"
+                "max_live_tabs",
+                "appearance"
             ]
         );
     }

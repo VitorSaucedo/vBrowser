@@ -1,8 +1,7 @@
 //! Vbrowser design tokens for the C visual style ("compact, single bar").
 //!
 //! This crate is the source of truth for colors and sizes (CLAUDE.md, section 11).
-//! Only the light palette exists for now; the warm dark palette comes with theme
-//! switching.
+//! Two palettes: [`LIGHT`] and the warm [`DARK`]; [`Scheme`] picks one.
 
 /// An opaque sRGB color.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,8 +71,10 @@ pub struct Palette {
     /// Accent for non-text marks (focus rings, progress). Not for text: below 4.5:1.
     pub accent: Rgb,
     /// Accent for text and buttons. Use only on `surface`, or as a background for
-    /// white text: on `background` and `chip` it falls below 4.5:1.
+    /// `on_accent` text: on `background` and `chip` it may fall below 4.5:1.
     pub accent_strong: Rgb,
+    /// Text and marks drawn on `accent` or `accent_strong`, such as the brand's "V".
+    pub on_accent: Rgb,
 }
 
 /// Light theme.
@@ -86,7 +87,47 @@ pub const LIGHT: Palette = Palette {
     text_muted: Rgb::from_hex(0x6B6158),
     accent: Rgb::from_hex(0xE2572B),
     accent_strong: Rgb::from_hex(0xC64A20),
+    on_accent: Rgb::WHITE,
 };
+
+/// Warm dark theme. `chip` sits between `surface` and `border`; the accent is
+/// light enough to be text, so text on it is dark.
+pub const DARK: Palette = Palette {
+    background: Rgb::from_hex(0x1C1814),
+    surface: Rgb::from_hex(0x27211B),
+    chip: Rgb::from_hex(0x312A23),
+    border: Rgb::from_hex(0x3A3129),
+    text: Rgb::from_hex(0xF2EAE0),
+    text_muted: Rgb::from_hex(0xB5A898),
+    accent: Rgb::from_hex(0xF07A4A),
+    accent_strong: Rgb::from_hex(0xF07A4A),
+    on_accent: Rgb::from_hex(0x1C1814),
+};
+
+/// Light or dark: which palette the browser uses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Scheme {
+    /// [`LIGHT`].
+    #[default]
+    Light,
+    /// [`DARK`].
+    Dark,
+}
+
+impl Scheme {
+    /// The palette of this scheme.
+    ///
+    /// ```
+    /// use vb_theme::{DARK, Scheme};
+    /// assert_eq!(Scheme::Dark.palette(), &DARK);
+    /// ```
+    pub const fn palette(self) -> &'static Palette {
+        match self {
+            Self::Light => &LIGHT,
+            Self::Dark => &DARK,
+        }
+    }
+}
 
 /// Sizes in logical pixels, shared by every theme.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -187,32 +228,47 @@ mod tests {
         );
     }
 
+    const PALETTES: [&Palette; 2] = [&LIGHT, &DARK];
+
     #[test]
-    fn light_text_is_readable_on_every_background() {
-        for text in [LIGHT.text, LIGHT.text_muted] {
-            for background in [LIGHT.background, LIGHT.surface, LIGHT.chip] {
-                let ratio = text.contrast_ratio(background);
-                assert!(
-                    ratio >= TEXT_CONTRAST,
-                    "{text:?} on {background:?}: {ratio:.2}"
-                );
+    fn text_is_readable_on_every_background() {
+        for palette in PALETTES {
+            for text in [palette.text, palette.text_muted] {
+                for background in [palette.background, palette.surface, palette.chip] {
+                    let ratio = text.contrast_ratio(background);
+                    assert!(
+                        ratio >= TEXT_CONTRAST,
+                        "{text:?} on {background:?}: {ratio:.2}"
+                    );
+                }
             }
         }
     }
 
     #[test]
-    fn light_accent_strong_is_readable_where_allowed() {
-        assert!(LIGHT.accent_strong.contrast_ratio(LIGHT.surface) >= TEXT_CONTRAST);
-        assert!(Rgb::WHITE.contrast_ratio(LIGHT.accent_strong) >= TEXT_CONTRAST);
+    fn accent_strong_is_readable_where_allowed() {
+        for palette in PALETTES {
+            assert!(palette.accent_strong.contrast_ratio(palette.surface) >= TEXT_CONTRAST);
+            assert!(palette.on_accent.contrast_ratio(palette.accent_strong) >= TEXT_CONTRAST);
+        }
     }
 
     #[test]
-    fn light_accent_is_visible_as_ui_mark() {
-        for background in [LIGHT.background, LIGHT.surface, LIGHT.chip] {
-            assert!(LIGHT.accent.contrast_ratio(background) >= UI_CONTRAST);
+    fn accent_is_visible_as_ui_mark() {
+        for palette in PALETTES {
+            for background in [palette.background, palette.surface, palette.chip] {
+                assert!(palette.accent.contrast_ratio(background) >= UI_CONTRAST);
+            }
+            // The "V" of the brand symbol on its orange circle.
+            assert!(palette.on_accent.contrast_ratio(palette.accent) >= UI_CONTRAST);
         }
-        // The white "V" of the brand symbol on its orange circle.
-        assert!(Rgb::WHITE.contrast_ratio(LIGHT.accent) >= UI_CONTRAST);
+    }
+
+    #[test]
+    fn dark_scheme_is_the_dark_palette() {
+        assert_eq!(Scheme::Light.palette(), &LIGHT);
+        assert_eq!(Scheme::Dark.palette(), &DARK);
+        assert_eq!(Scheme::default(), Scheme::Light);
     }
 
     #[test]
