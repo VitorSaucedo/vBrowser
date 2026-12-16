@@ -5,17 +5,19 @@ use std::time::Instant;
 
 use anyhow::Context as _;
 use vb_engine::{
-    Engine, EngineConfig, EngineEvent, EngineWaker, PageState, ScaleFactor, SearchEngine,
-    SurfaceSize, WebAddress,
+    Engine, EngineConfig, EngineWaker, ScaleFactor, SearchEngine, SurfaceSize, WebAddress,
 };
 use vb_storage::Blocking;
-use vb_tabs::TabId;
 use winit::dpi::PhysicalSize;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
 use winit::window::{Window, WindowId};
 
+mod control;
+
 use crate::EngineWake;
+use crate::browser_api::BrowserApi;
+use crate::history::{self, History};
 use crate::i18n::Strings;
 use crate::input::InputTranslator;
 use crate::pages::{self, BundledPages, SharedSearch};
@@ -23,9 +25,9 @@ use crate::profile::Startup;
 use crate::settings::{self, LiveSettings};
 use crate::settings_api::{SettingsApi, SettingsStore};
 use crate::shield::{self as blocker, ShieldBlocker};
-use crate::shortcuts::{self, Command};
+use crate::shortcuts;
 use crate::tabs::BrowserTabs;
-use crate::ui::{Action, Chrome, Ui, omnibox};
+use crate::ui::{Chrome, Ui};
 
 /// Product name shown in the window title.
 const APP_NAME: &str = "Vbrowser";
@@ -45,6 +47,8 @@ pub(crate) struct Running {
     search: SearchEngine,
     /// Settings changed by the settings page, applied as they arrive.
     live: LiveSettings,
+    /// Records visits and serves the history page.
+    history: History,
     /// Page title currently shown in the window title, to avoid redundant updates.
     shown_title: Option<String>,
     /// The last tab was closed; the window should close.
@@ -88,7 +92,9 @@ impl Running {
             }
             Blocking::Off => (ShieldBlocker::off(), None),
         };
-        let store = Rc::new(SettingsStore::new(startup.settings, startup.database));
+        let database = startup.database.map(Rc::new);
+        let store = Rc::new(SettingsStore::new(startup.settings, database.clone()));
+        let history = History::new(database, Rc::clone(&store));
         let config = EngineConfig {
             size: surface_size(window.inner_size()),
             scale: ScaleFactor::new(window.scale_factor())?,
@@ -100,7 +106,10 @@ impl Running {
             waker,
             internal_pages,
             shield.clone(),
-            SettingsApi(Rc::clone(&store)),
+            BrowserApi {
+                settings: SettingsApi(Rc::clone(&store)),
+                history: history.clone(),
+            },
             move || redraw_target.request_redraw(),
         )
         .context("could not start the engine")?;
@@ -110,6 +119,7 @@ impl Running {
             None => tracing::info!("ad and tracker blocking is off"),
         }
         startup.report.log();
+        history.prune(history::now());
 
         // `Engine::new` leaves its GL context current, which egui needs here.
         let ui = Ui::new(event_loop, engine.gl(), strings);
@@ -123,6 +133,7 @@ impl Running {
             start_page,
             search,
             live: LiveSettings::new(store, shield, shared_search),
+            history,
             shown_title: None,
             exit_requested: false,
         };
@@ -254,111 +265,6 @@ impl Running {
             self.window.request_redraw();
         }
         Ok(())
-    }
-
-    /// Reflects pages opened or closed by content in the tab strip.
-    fn apply_engine_events(&mut self) {
-        for event in self.engine.take_events() {
-            match event {
-                EngineEvent::PageOpened { page, opener } => {
-                    self.tabs
-                        .adopt(&mut self.engine, page, opener, Instant::now());
-                }
-                EngineEvent::PageClosed(page) => {
-                    if let Some(tab) = self.tabs.tab_of(page) {
-                        self.close_tab(tab);
-                    }
-                }
-                EngineEvent::MediaPlayback { page, playing } => {
-                    self.tabs.set_playing(page, playing);
-                }
-            }
-        }
-    }
-
-    fn run_command(&mut self, command: Command) {
-        match command {
-            Command::NewTab => self.new_tab(),
-            Command::CloseTab => {
-                if let Some(active) = self.tabs.active() {
-                    self.close_tab(active);
-                }
-            }
-            Command::NextTab => {
-                if let Some(next) = self.tabs.next() {
-                    self.activate_tab(next);
-                }
-            }
-            Command::PreviousTab => {
-                if let Some(previous) = self.tabs.previous() {
-                    self.activate_tab(previous);
-                }
-            }
-            Command::FocusAddress => self.ui.focus_address(),
-            Command::OpenSettings => match WebAddress::parse(pages::SETTINGS) {
-                Ok(address) => self.open_tab_at(address),
-                Err(error) => tracing::error!(%error, "invalid settings page address"),
-            },
-        }
-    }
-
-    fn perform(&mut self, action: Action) {
-        match action {
-            Action::Go(text) => {
-                if let Some(address) = omnibox::resolve(&text, self.search) {
-                    self.engine.load(address);
-                }
-            }
-            Action::Back => self.engine.go_back(),
-            Action::Forward => self.engine.go_forward(),
-            Action::Reload => self.engine.reload(),
-            Action::NewTab => self.new_tab(),
-            Action::CloseTab(tab) => self.close_tab(tab),
-            Action::ActivateTab(tab) => self.activate_tab(tab),
-        }
-    }
-
-    /// Opens the start page in a new tab at the end and makes it active.
-    fn open_tab(&mut self) {
-        self.open_tab_at(self.start_page.clone());
-    }
-
-    /// Opens `address` in a new tab at the end and makes it active.
-    fn open_tab_at(&mut self, address: WebAddress) {
-        self.tabs.open(&mut self.engine, address, Instant::now());
-    }
-
-    /// A tab opened by the user, ready for typing an address.
-    fn new_tab(&mut self) {
-        self.open_tab();
-        self.ui.focus_address();
-    }
-
-    fn activate_tab(&mut self, tab: TabId) {
-        self.tabs.activate(&mut self.engine, tab, Instant::now());
-    }
-
-    /// Closes `tab`; closing the last tab closes the window.
-    fn close_tab(&mut self, tab: TabId) {
-        self.tabs.close(&mut self.engine, tab, Instant::now());
-        if self.tabs.is_empty() {
-            self.exit_requested = true;
-        }
-        self.window.request_redraw();
-    }
-
-    fn update_title(&mut self, page: Option<&PageState>) {
-        let title = page
-            .and_then(|page| page.title.clone())
-            .filter(|title| !title.trim().is_empty());
-        if title == self.shown_title {
-            return;
-        }
-        match &title {
-            Some(title) => self.window.set_title(&format!("{title} — {APP_NAME}")),
-            None => self.window.set_title(APP_NAME),
-        }
-        self.shown_title = title;
     }
 }
 

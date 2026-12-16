@@ -22,6 +22,11 @@ pub enum EngineEvent {
     },
     /// A page closed itself (`window.close()`). Call [`crate::Engine::close_page`].
     PageClosed(PageId),
+    /// A page finished loading a document; [`crate::Engine::page_state`] has
+    /// its address and, usually, its title.
+    PageLoaded(PageId),
+    /// A page changed its title.
+    TitleChanged(PageId),
     /// A page started or stopped playing media (`<audio>`, `<video>`).
     MediaPlayback {
         /// The page.

@@ -89,11 +89,13 @@ impl Database {
         Ok(VisitId(id))
     }
 
-    /// Sets the title of a visit, when the page reports it late.
-    pub fn set_visit_title(&self, id: VisitId, title: &str) -> Result<(), StorageError> {
+    /// Sets the title of the newest visit to `url`, for pages that report
+    /// their title after loading. Does nothing if `url` was never visited.
+    pub fn set_title(&self, url: &str, title: &str) -> Result<(), StorageError> {
         self.connection.execute(
-            "UPDATE visits SET title = ?2 WHERE id = ?1",
-            params![id.0, title],
+            "UPDATE visits SET title = ?2 WHERE id = \
+             (SELECT id FROM visits WHERE url = ?1 ORDER BY visited_at DESC, id DESC LIMIT 1)",
+            params![url, title],
         )?;
         Ok(())
     }
@@ -230,15 +232,28 @@ mod tests {
     }
 
     #[test]
-    fn late_titles_are_recorded() {
+    fn late_titles_go_to_the_newest_visit_of_the_address() {
         let database = Database::in_memory().unwrap();
-        let id = database
+        database
             .add_visit("https://a.example/", None, Timestamp(1))
             .unwrap();
-        database.set_visit_title(id, "Late").unwrap();
+        database
+            .add_visit("https://b.example/", None, Timestamp(2))
+            .unwrap();
+        database
+            .add_visit("https://a.example/", None, Timestamp(3))
+            .unwrap();
+        database.set_title("https://a.example/", "Late").unwrap();
+        database
+            .set_title("https://never.example/", "None")
+            .unwrap();
         assert_eq!(
             all(&database),
-            [entry("https://a.example/", Some("Late"), 1)]
+            [
+                entry("https://a.example/", Some("Late"), 3),
+                entry("https://b.example/", None, 2),
+                entry("https://a.example/", None, 1),
+            ]
         );
     }
 

@@ -9,11 +9,12 @@
 //! needs no knowledge of the rules: the browser validates.
 
 use std::cell::Cell;
-use std::fmt::Write as _;
 use std::rc::Rc;
 
 use vb_engine::{ApiCall, ApiMethod, ApiReply, InternalApi};
 use vb_storage::{Database, Settings};
+
+use crate::json;
 
 /// Host of the settings page, whose API this is.
 const PAGE: &str = "settings";
@@ -23,12 +24,12 @@ const PAGE: &str = "settings";
 pub(crate) struct SettingsStore {
     settings: Cell<Settings>,
     /// `None` for a temporary profile: changes last until the browser closes.
-    database: Option<Database>,
+    database: Option<Rc<Database>>,
     changed: Cell<bool>,
 }
 
 impl SettingsStore {
-    pub(crate) fn new(settings: Settings, database: Option<Database>) -> Self {
+    pub(crate) fn new(settings: Settings, database: Option<Rc<Database>>) -> Self {
         Self {
             settings: Cell::new(settings),
             database,
@@ -94,28 +95,11 @@ fn to_json(settings: Settings) -> String {
         if index > 0 {
             json.push(',');
         }
-        push_json_string(&mut json, key);
-        json.push(':');
-        push_json_string(&mut json, value);
+        json::push_key(&mut json, key);
+        json::push_string(&mut json, value);
     }
     json.push('}');
     json
-}
-
-fn push_json_string(json: &mut String, text: &str) {
-    json.push('"');
-    for character in text.chars() {
-        match character {
-            '"' => json.push_str("\\\""),
-            '\\' => json.push_str("\\\\"),
-            // Writing to a String cannot fail.
-            control if control.is_control() => {
-                let _ = write!(json, "\\u{:04x}", u32::from(control));
-            }
-            other => json.push(other),
-        }
-    }
-    json.push('"');
 }
 
 #[cfg(test)]
@@ -126,7 +110,7 @@ mod tests {
 
     use super::*;
 
-    fn api(database: Option<Database>) -> SettingsApi {
+    fn api(database: Option<Rc<Database>>) -> SettingsApi {
         SettingsApi(Rc::new(SettingsStore::new(Settings::default(), database)))
     }
 
@@ -158,7 +142,7 @@ mod tests {
     #[test]
     fn a_change_is_applied_saved_and_reported_once() {
         let database = Database::in_memory().unwrap();
-        let api = api(Some(database));
+        let api = api(Some(Rc::new(database)));
         let set = call(PAGE, "set", ApiMethod::Post, &[("search", "duckduckgo")]);
         let ApiReply::Json(json) = api.call(&set) else {
             panic!("expected the new settings");
@@ -211,12 +195,5 @@ mod tests {
         assert_eq!(api.call(&unknown), ApiReply::NotFound);
         let other_page = call("newtab", "settings", ApiMethod::Get, &[]);
         assert_eq!(api.call(&other_page), ApiReply::NotFound);
-    }
-
-    #[test]
-    fn json_strings_are_escaped() {
-        let mut json = String::new();
-        push_json_string(&mut json, "a\"b\\c\n");
-        assert_eq!(json, r#""a\"b\\c\u000a""#);
     }
 }

@@ -165,8 +165,8 @@ impl WebViewDelegate for Pages {
         (self.request_redraw)();
     }
 
-    fn notify_page_title_changed(&self, _webview: WebView, _title: Option<String>) {
-        (self.request_redraw)();
+    fn notify_page_title_changed(&self, webview: WebView, _title: Option<String>) {
+        self.report(EngineEvent::TitleChanged(PageId(webview.id())));
     }
 
     fn notify_load_status_changed(&self, webview: WebView, status: LoadStatus) {
@@ -174,7 +174,11 @@ impl WebViewDelegate for Pages {
             self.blocked.borrow_mut().remove(&webview.id());
         }
         self.cosmetics.on_load_status(&webview, status);
-        (self.request_redraw)();
+        if status == LoadStatus::Complete {
+            self.report(EngineEvent::PageLoaded(PageId(webview.id())));
+        } else {
+            (self.request_redraw)();
+        }
     }
 
     /// Cancels subresources the filter blocks. Returning without intercepting

@@ -39,3 +39,21 @@ settings_saved = Configuração salva.
 settings_invalid = Valor inválido: a configuração anterior foi mantida.
 settings_save_failed = Não foi possível salvar a configuração.
 settings_load_failed = Não foi possível carregar as configurações.
+settings_history = Guardar histórico de navegação
+settings_history_hint = Desligar não apaga o que já foi guardado. Visitas com mais de 90 dias são apagadas sozinhas.
+
+# Página de histórico (vbrowser://history)
+history = Histórico
+history_search = Pesquisar no histórico
+history_empty = Nenhuma página no histórico.
+history_no_results = Nada encontrado.
+history_today = Hoje
+history_yesterday = Ontem
+history_delete = Remover do histórico
+history_clear = Apagar todo o histórico
+history_clear_confirm = Apagar todo o histórico? Isso não pode ser desfeito.
+history_clear_yes = Apagar tudo
+history_cancel = Cancelar
+history_more = Carregar mais
+history_load_failed = Não foi possível carregar o histórico.
+history_action_failed = Não foi possível concluir a ação.

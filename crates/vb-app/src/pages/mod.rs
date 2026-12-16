@@ -19,6 +19,9 @@ pub(crate) const NEW_TAB: &str = "vbrowser://newtab";
 /// Address of the settings page.
 pub(crate) const SETTINGS: &str = "vbrowser://settings/";
 
+/// Address of the history page.
+pub(crate) const HISTORY: &str = "vbrowser://history/";
+
 const HTML: &str = "text/html; charset=utf-8";
 const CSS: &str = "text/css; charset=utf-8";
 const JAVASCRIPT: &str = "text/javascript; charset=utf-8";
@@ -30,6 +33,9 @@ const NEW_TAB_JS: &str = include_str!("../../../../resources/pages/newtab/newtab
 const SETTINGS_HTML: &str = include_str!("../../../../resources/pages/settings/index.html");
 const SETTINGS_CSS: &str = include_str!("../../../../resources/pages/settings/settings.css");
 const SETTINGS_JS: &str = include_str!("../../../../resources/pages/settings/settings.js");
+const HISTORY_HTML: &str = include_str!("../../../../resources/pages/history/index.html");
+const HISTORY_CSS: &str = include_str!("../../../../resources/pages/history/history.css");
+const HISTORY_JS: &str = include_str!("../../../../resources/pages/history/history.js");
 
 /// Whether `url` is the new tab page, whose address the address field hides.
 pub(crate) fn is_new_tab(url: &str) -> bool {
@@ -79,6 +85,7 @@ pub(crate) struct BundledPages {
     /// In the order of [`SearchEngine::ALL`].
     new_tab_html: Vec<String>,
     settings_html: String,
+    history_html: String,
     theme_css: String,
     search: SharedSearch,
 }
@@ -101,6 +108,7 @@ impl BundledPages {
         Ok(Self {
             new_tab_html,
             settings_html: template::render(SETTINGS_HTML, |key| strings.lookup(key))?,
+            history_html: template::render(HISTORY_HTML, |key| strings.lookup(key))?,
             theme_css: theme_css::theme_css(&LIGHT),
             search,
         })
@@ -123,6 +131,9 @@ impl InternalPages for BundledPages {
             ("settings", "") => (self.settings_html.clone().into_bytes().into(), HTML),
             ("settings", "settings.css") => (SETTINGS_CSS.as_bytes().into(), CSS),
             ("settings", "settings.js") => (SETTINGS_JS.as_bytes().into(), JAVASCRIPT),
+            ("history", "") => (self.history_html.clone().into_bytes().into(), HTML),
+            ("history", "history.css") => (HISTORY_CSS.as_bytes().into(), CSS),
+            ("history", "history.js") => (HISTORY_JS.as_bytes().into(), JAVASCRIPT),
             ("shared", "theme.css") => (self.theme_css.clone().into_bytes().into(), CSS),
             ("shared", "fonts/Inter-Regular.ttf") => (fonts::INTER.into(), FONT),
             ("shared", "fonts/SpaceGrotesk-Medium.ttf") => {
@@ -160,6 +171,7 @@ mod tests {
         assert!(html.contains(r#"action="https://www.google.com/search""#));
         assert!(html.contains("Pesquisar no Google"));
         assert!(html.contains(r#"href="vbrowser://settings/""#));
+        assert!(html.contains(r#"href="vbrowser://history/""#));
     }
 
     #[test]
@@ -188,6 +200,13 @@ mod tests {
     }
 
     #[test]
+    fn history_page_renders_with_shipped_strings() {
+        let html = html(&pages(), "history");
+        assert!(!html.contains("{{"), "unfilled placeholder");
+        assert!(html.contains("<title>Histórico</title>"));
+    }
+
+    #[test]
     fn every_engine_has_an_index() {
         for (index, engine) in SearchEngine::ALL.into_iter().enumerate() {
             assert_eq!(engine_index(engine), index);
@@ -202,6 +221,8 @@ mod tests {
             ("newtab", "newtab.js"),
             ("settings", "settings.css"),
             ("settings", "settings.js"),
+            ("history", "history.css"),
+            ("history", "history.js"),
             ("shared", "theme.css"),
             ("shared", "fonts/Inter-Regular.ttf"),
             ("shared", "fonts/SpaceGrotesk-Medium.ttf"),
