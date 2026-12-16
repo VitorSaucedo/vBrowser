@@ -5,7 +5,8 @@ use std::time::Instant;
 
 use anyhow::Context as _;
 use vb_engine::{
-    Engine, EngineConfig, EngineWaker, ScaleFactor, SearchEngine, SurfaceSize, WebAddress,
+    ControlAnswer, Engine, EngineConfig, EngineWaker, ScaleFactor, SearchEngine, SurfaceSize,
+    WebAddress,
 };
 use vb_storage::Blocking;
 use winit::dpi::PhysicalSize;
@@ -17,6 +18,7 @@ mod control;
 
 use crate::EngineWake;
 use crate::browser_api::BrowserApi;
+use crate::file_picker::FilePicker;
 use crate::filters::{Filters, MakeWake};
 use crate::history::{self, History};
 use crate::i18n::Strings;
@@ -55,6 +57,8 @@ pub(crate) struct Running {
     sites: SiteExceptions,
     /// Filter list updates.
     filters: Filters,
+    /// Native file pickers for uploads.
+    files: FilePicker,
     /// Page title currently shown in the window title, to avoid redundant updates.
     shown_title: Option<String>,
     /// The last tab was closed; the window should close.
@@ -84,6 +88,11 @@ impl Running {
                 .context("could not create the window")?,
         );
 
+        let files_proxy = proxy.clone();
+        let files = FilePicker::new(move || {
+            // Fails only when the loop is already closing.
+            let _ = files_proxy.send_event(EngineWake);
+        });
         let filters_proxy = proxy.clone();
         let make_wake: MakeWake = Box::new(move || {
             let proxy = filters_proxy.clone();
@@ -163,6 +172,7 @@ impl Running {
             history,
             sites,
             filters,
+            files,
             shown_title: None,
             exit_requested: false,
         };
@@ -188,6 +198,9 @@ impl Running {
     /// settings page changed meanwhile.
     pub(crate) fn spin(&mut self) {
         self.engine.spin();
+        for (id, paths) in self.files.take_results() {
+            self.engine.answer_control(id, ControlAnswer::Files(paths));
+        }
         if let Some(changed) = self.live.take_change() {
             self.search = settings::search_engine(changed.search);
             self.tabs.set_policy(settings::suspension_policy(&changed));
@@ -251,6 +264,7 @@ impl Running {
         ) && self.ui.pointer_over_chrome();
         if (!is_keyboard || !ui_has_keyboard)
             && !on_chrome
+            && !self.ui.page_blocked()
             && let Some(input) = self.input.translate(event)
         {
             self.engine.handle_input(input);
@@ -280,6 +294,7 @@ impl Running {
         if self.exit_requested {
             return Ok(());
         }
+        self.apply_control_changes();
         self.engine.paint_page()?;
 
         let mut tabs = self.tabs.infos(&self.engine);
@@ -291,6 +306,9 @@ impl Running {
         let chrome = Chrome {
             tabs: &tabs,
             active: self.tabs.active(),
+            page: self.engine.active_page(),
+            cursor: self.engine.cursor(),
+            status: self.engine.status_text(),
         };
         let engine = &self.engine;
         let frame = self.ui.run(&self.window, &chrome, |area| {
@@ -306,6 +324,12 @@ impl Running {
         self.update_title(active_state);
         for action in frame.actions {
             self.perform(action);
+        }
+        if !frame.answers.is_empty() {
+            for (id, answer) in frame.answers {
+                self.engine.answer_control(id, answer);
+            }
+            self.window.request_redraw();
         }
 
         let (ui, window) = (&mut self.ui, &self.window);

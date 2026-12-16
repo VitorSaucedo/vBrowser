@@ -3,12 +3,16 @@
 
 use std::time::Instant;
 
-use vb_engine::{EngineEvent, PageState, WebAddress};
+use vb_engine::{
+    ControlAnswer, ControlChange, ControlKind, EngineEvent, PageControl, PageState, WebAddress,
+};
 use vb_storage::Blocking;
 use vb_tabs::TabId;
 
 use super::{APP_NAME, Running};
+use crate::file_picker;
 use crate::history;
+use crate::i18n::Text;
 use crate::pages;
 use crate::shortcuts::Command;
 use crate::site_exceptions;
@@ -42,6 +46,29 @@ impl Running {
                     self.tabs.set_playing(page, playing);
                 }
             }
+        }
+    }
+
+    /// Takes the controls pages asked for or withdrew: file pickers open as
+    /// native dialogs, the rest are drawn over the page.
+    pub(super) fn apply_control_changes(&mut self) {
+        for change in self.engine.take_control_changes() {
+            if let ControlChange::Shown(PageControl {
+                id,
+                kind: ControlKind::Files(request),
+                ..
+            }) = &change
+            {
+                let labels = file_picker::Labels {
+                    title: self.ui.text(Text::FilePickerTitle).to_owned(),
+                    filter: self.ui.text(Text::FilePickerFilter).to_owned(),
+                };
+                if !self.files.open(*id, request, labels) {
+                    self.engine.answer_control(*id, ControlAnswer::Dismiss);
+                }
+                continue;
+            }
+            self.ui.apply_control(change);
         }
     }
 

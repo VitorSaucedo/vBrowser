@@ -81,10 +81,24 @@ pub(crate) enum Text {
     SettingsFilterBundled,
     SettingsFilterDownloaded,
     SettingsFilterUnavailable,
+    DialogTitle,
+    DialogOk,
+    DialogCancel,
+    MenuCopyLink,
+    MenuOpenLinkInNewTab,
+    MenuCopyImageLink,
+    MenuOpenImageInNewTab,
+    MenuCut,
+    MenuCopy,
+    MenuPaste,
+    MenuSelectAll,
+    FilePickerTitle,
+    FilePickerFilter,
+    ColorPickerTitle,
 }
 
 impl Text {
-    const ALL: [Self; 71] = [
+    const ALL: [Self; 85] = [
         Self::Back,
         Self::Forward,
         Self::Reload,
@@ -156,6 +170,20 @@ impl Text {
         Self::SettingsFilterBundled,
         Self::SettingsFilterDownloaded,
         Self::SettingsFilterUnavailable,
+        Self::DialogTitle,
+        Self::DialogOk,
+        Self::DialogCancel,
+        Self::MenuCopyLink,
+        Self::MenuOpenLinkInNewTab,
+        Self::MenuCopyImageLink,
+        Self::MenuOpenImageInNewTab,
+        Self::MenuCut,
+        Self::MenuCopy,
+        Self::MenuPaste,
+        Self::MenuSelectAll,
+        Self::FilePickerTitle,
+        Self::FilePickerFilter,
+        Self::ColorPickerTitle,
     ];
 
     fn key(self) -> &'static str {
@@ -231,6 +259,20 @@ impl Text {
             Self::SettingsFilterBundled => "settings_filter_bundled",
             Self::SettingsFilterDownloaded => "settings_filter_downloaded",
             Self::SettingsFilterUnavailable => "settings_filter_unavailable",
+            Self::DialogTitle => "dialog_title",
+            Self::DialogOk => "dialog_ok",
+            Self::DialogCancel => "dialog_cancel",
+            Self::MenuCopyLink => "menu_copy_link",
+            Self::MenuOpenLinkInNewTab => "menu_open_link_in_new_tab",
+            Self::MenuCopyImageLink => "menu_copy_image_link",
+            Self::MenuOpenImageInNewTab => "menu_open_image_in_new_tab",
+            Self::MenuCut => "menu_cut",
+            Self::MenuCopy => "menu_copy",
+            Self::MenuPaste => "menu_paste",
+            Self::MenuSelectAll => "menu_select_all",
+            Self::FilePickerTitle => "file_picker_title",
+            Self::FilePickerFilter => "file_picker_filter",
+            Self::ColorPickerTitle => "color_picker_title",
         }
     }
 

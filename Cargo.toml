@@ -38,6 +38,9 @@ hyper = { version = "1.12.0", default-features = false, features = ["client", "h
 hyper-rustls = { version = "0.27.10", default-features = false, features = ["http1", "tls12", "webpki-roots"] }
 hyper-util = { version = "0.1.21", default-features = false, features = ["client-legacy", "http1", "tokio"] }
 raw-window-handle = "0.6.2"
+# Native file picker for uploads: the xdg-desktop-portal on Linux, the system
+# dialog on Windows (ADR 0018).
+rfd = "0.18.0"
 # SQLite compiled in, as Servo already builds it (same version and feature).
 rusqlite = { version = "0.38.0", features = ["bundled"] }
 rustls = { version = "0.23.46", default-features = false, features = ["aws-lc-rs", "std"] }

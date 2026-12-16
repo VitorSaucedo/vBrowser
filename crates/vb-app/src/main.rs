@@ -2,6 +2,7 @@
 
 mod browser_api;
 mod cli;
+mod file_picker;
 mod filters;
 mod fonts;
 mod history;

@@ -5,15 +5,22 @@ mod badge;
 mod brand;
 mod icons;
 pub(crate) mod omnibox;
+mod page_controls;
 mod style;
 mod tab_strip;
 mod toolbar;
 
 use std::sync::Arc;
 
-use egui::{Frame, LayerId, Margin, PaintCallback, Panel, Stroke};
+use egui::{
+    Align2, Area, Frame, Id, Label, LayerId, Margin, Order, PaintCallback, Panel, Rect, RichText,
+    Stroke,
+};
 use egui_glow::{CallbackFn, EguiGlow, EventResponse};
-use vb_engine::{PageCompositor, PageRect, PageState, SurfaceSize};
+use vb_engine::{
+    ControlAnswer, ControlChange, ControlId, PageCompositor, PageCursor, PageId, PageRect,
+    PageState, SurfaceSize,
+};
 use vb_storage::{Blocking, Site};
 use vb_tabs::TabId;
 use vb_theme::{LIGHT, METRICS};
@@ -21,8 +28,12 @@ use winit::event::WindowEvent;
 use winit::event_loop::ActiveEventLoop;
 use winit::window::Window;
 
+use self::page_controls::{PageControls, PageView};
 use self::toolbar::Toolbar;
 use crate::i18n::Strings;
+
+/// Most of the page's width the status text may take.
+const STATUS_MAX_SHARE: f32 = 0.6;
 
 /// Space between the window edges and the first and last controls.
 const TOOLBAR_SIDE_MARGIN: i8 = 8;
@@ -80,6 +91,12 @@ pub(crate) enum SiteBlockingState {
 pub(crate) struct Chrome<'a> {
     pub(crate) tabs: &'a [TabInfo],
     pub(crate) active: Option<TabId>,
+    /// The active tab's page, if it has one, whose controls are shown.
+    pub(crate) page: Option<PageId>,
+    /// The pointer shape the page asks for.
+    pub(crate) cursor: PageCursor,
+    /// The page's status text (the link under the pointer). Untrusted.
+    pub(crate) status: Option<String>,
 }
 
 impl Chrome<'_> {
@@ -103,6 +120,8 @@ pub(crate) struct PageArea {
 pub(crate) struct UiFrame {
     pub(crate) actions: Vec<Action>,
     pub(crate) page_area: PageArea,
+    /// The user's answers to page controls.
+    pub(crate) answers: Vec<(ControlId, ControlAnswer)>,
 }
 
 /// The browser chrome around the page.
@@ -110,6 +129,9 @@ pub(crate) struct Ui {
     egui: EguiGlow,
     toolbar: Toolbar,
     strings: Strings,
+    controls: PageControls,
+    /// A control is open over the active page: the page gets no input.
+    page_blocked: bool,
 }
 
 impl Ui {
@@ -125,6 +147,8 @@ impl Ui {
             egui,
             toolbar: Toolbar::default(),
             strings,
+            controls: PageControls::default(),
+            page_blocked: false,
         }
     }
 
@@ -142,9 +166,26 @@ impl Ui {
         self.toolbar.focus_address();
     }
 
-    /// Whether a UI widget (the address field) has keyboard focus.
+    /// Whether a UI widget (the address field, a page dialog) has keyboard
+    /// focus.
     pub(crate) fn wants_keyboard(&self) -> bool {
-        self.egui.egui_ctx.egui_wants_keyboard_input()
+        self.page_blocked || self.egui.egui_ctx.egui_wants_keyboard_input()
+    }
+
+    /// Whether a control is open over the active page, which must then get
+    /// no input at all.
+    pub(crate) fn page_blocked(&self) -> bool {
+        self.page_blocked
+    }
+
+    /// Follows a page control shown or withdrawn by the engine.
+    pub(crate) fn apply_control(&mut self, change: ControlChange) {
+        self.controls.apply(change);
+    }
+
+    /// Text in the interface language.
+    pub(crate) fn text(&self, text: crate::i18n::Text) -> &str {
+        self.strings.get(text)
     }
 
     /// Whether the pointer is over the browser's own UI (the bar or a popup
@@ -173,8 +214,11 @@ impl Ui {
             egui,
             toolbar,
             strings,
+            controls,
+            page_blocked,
         } = self;
         let mut actions = Vec::new();
+        let mut answers = Vec::new();
         let mut page_area = PageArea {
             top: 0.0,
             size: SurfaceSize {
@@ -207,6 +251,17 @@ impl Ui {
                 },
             };
 
+            let view = PageView {
+                rect: page_rect,
+                pixels_per_point: scale,
+                page: chrome.page,
+            };
+            answers = controls.show(ui.ctx(), view, strings);
+            *page_blocked = controls.blocks(chrome.page);
+            if !*page_blocked {
+                page_feedback(ui.ctx(), page_rect, chrome);
+            }
+
             if let Some(compositor) = place_page(page_area) {
                 let callback = CallbackFn::new(move |info, painter| {
                     let viewport = info.viewport_in_pixels();
@@ -227,7 +282,11 @@ impl Ui {
             }
         });
 
-        UiFrame { actions, page_area }
+        UiFrame {
+            actions,
+            page_area,
+            answers,
+        }
     }
 
     /// Paints the frame laid out by [`Ui::run`] into the current framebuffer.
@@ -239,4 +298,30 @@ impl Ui {
     pub(crate) fn destroy(&mut self) {
         self.egui.destroy();
     }
+}
+
+/// What the page shows about the pointer: its cursor shape, and the address
+/// of the link under it in the bottom corner.
+fn page_feedback(ctx: &egui::Context, page_rect: Rect, chrome: &Chrome<'_>) {
+    let over_page = ctx
+        .pointer_hover_pos()
+        .is_some_and(|at| page_rect.contains(at))
+        && !ctx.is_pointer_over_egui();
+    if over_page {
+        ctx.set_cursor_icon(page_controls::cursor_icon(chrome.cursor));
+    }
+    let Some(status) = &chrome.status else {
+        return;
+    };
+    Area::new(Id::new("page_status"))
+        .fixed_pos(page_rect.left_bottom())
+        .pivot(Align2::LEFT_BOTTOM)
+        .order(Order::Foreground)
+        .interactable(false)
+        .show(ctx, |ui| {
+            Frame::popup(ui.style()).show(ui, |ui| {
+                ui.set_max_width(page_rect.width() * STATUS_MAX_SHARE);
+                ui.add(Label::new(RichText::new(status).small()).truncate());
+            });
+        });
 }
