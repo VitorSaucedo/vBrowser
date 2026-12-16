@@ -8,10 +8,11 @@ use std::time::Instant;
 use euclid::Scale;
 use servo::{
     ConsoleLogLevel, CreateNewWebViewRequest, Cursor, EmbedderControl, EmbedderControlId,
-    LoadStatus, MediaSessionEvent, MediaSessionPlaybackState, RenderingContext, WebResourceLoad,
-    WebResourceResponse, WebView, WebViewDelegate, WebViewId,
+    LoadStatus, MediaSessionEvent, MediaSessionPlaybackState, RenderingContext, Theme,
+    WebResourceLoad, WebResourceResponse, WebView, WebViewDelegate, WebViewId,
 };
 use url::Url;
+use vb_theme::Scheme;
 
 use crate::api::{self, Access, InternalApi, Requested};
 use crate::controls::{ControlAnswer, ControlChange, ControlId, Controls};
@@ -29,6 +30,8 @@ pub(crate) struct Pages {
     events: RefCell<Vec<EngineEvent>>,
     page_context: Rc<dyn RenderingContext>,
     scale: Cell<ScaleFactor>,
+    /// Light or dark, as pages see it in `prefers-color-scheme`.
+    scheme: Cell<Scheme>,
     filter: Rc<dyn RequestFilter>,
     cosmetics: Cosmetics,
     /// Controls pages asked to show and the user has not answered yet.
@@ -56,6 +59,7 @@ impl Pages {
             events: RefCell::default(),
             page_context,
             scale: Cell::new(scale),
+            scheme: Cell::default(),
             filter,
             cosmetics: Cosmetics::new(hider),
             controls: Controls::default(),
@@ -107,9 +111,21 @@ impl Pages {
         self.scale.set(scale);
     }
 
+    /// Tells every page, and the pages opened from now on, whether the
+    /// browser is light or dark.
+    pub(crate) fn set_scheme(&self, scheme: Scheme) {
+        if self.scheme.replace(scheme) == scheme {
+            return;
+        }
+        for webview in self.all() {
+            webview.notify_theme_change(servo_theme(scheme));
+        }
+    }
+
     /// Stores a new web view, hidden until the app activates it.
     pub(crate) fn insert(&self, webview: WebView) -> PageId {
         webview.hide();
+        webview.notify_theme_change(servo_theme(self.scheme.get()));
         let id = webview.id();
         self.views.borrow_mut().insert(id, webview);
         PageId(id)
@@ -184,6 +200,13 @@ impl Pages {
     fn report(&self, event: EngineEvent) {
         self.events.borrow_mut().push(event);
         (self.request_redraw)();
+    }
+}
+
+fn servo_theme(scheme: Scheme) -> Theme {
+    match scheme {
+        Scheme::Light => Theme::Light,
+        Scheme::Dark => Theme::Dark,
     }
 }
 
