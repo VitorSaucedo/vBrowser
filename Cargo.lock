@@ -8535,6 +8535,7 @@ dependencies = [
  "url",
  "vb-engine",
  "vb-shield",
+ "vb-storage",
  "vb-tabs",
  "vb-theme",
  "winit",

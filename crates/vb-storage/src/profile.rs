@@ -26,7 +26,8 @@ pub enum ProfileError {
     #[error("no data directory: set {0}")]
     NoDataDir(&'static str),
     /// The profile directory could not be created or is not a directory.
-    #[error("cannot create the profile directory {path}: {source}")]
+    /// The message leaves the path out: it holds the user's name.
+    #[error("cannot create the profile directory: {source}")]
     Create {
         /// The directory that failed.
         path: PathBuf,

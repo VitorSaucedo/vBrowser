@@ -12,7 +12,7 @@ use crate::internal;
 use crate::pages::Pages;
 use crate::rendering::Surfaces;
 use crate::{
-    ElementHider, EngineError, EngineEvent, EngineInput, EngineWaker, InternalPages,
+    ElementHider, EngineConfig, EngineError, EngineEvent, EngineInput, EngineWaker, InternalPages,
     PageCompositor, PageId, PageState, RequestFilter, ScaleFactor, SurfaceSize, SuspendedPage,
     WebAddress,
 };
@@ -32,7 +32,8 @@ pub struct Engine {
 }
 
 impl Engine {
-    /// Starts Servo and binds it to `window`.
+    /// Starts Servo and binds it to `window`, with the size, scale and page
+    /// storage in `config`.
     ///
     /// `request_redraw` runs on the UI thread whenever a page has a new frame,
     /// its state (URL, title, loading, history) changed, or an [`EngineEvent`]
@@ -41,8 +42,7 @@ impl Engine {
     /// which page elements are hidden.
     pub fn new<W>(
         window: &W,
-        size: SurfaceSize,
-        scale: ScaleFactor,
+        config: EngineConfig,
         waker: EngineWaker,
         internal_pages: impl InternalPages,
         blocker: impl RequestFilter + ElementHider,
@@ -52,9 +52,10 @@ impl Engine {
         W: HasDisplayHandle + HasWindowHandle,
     {
         install_crypto_provider();
-        let surfaces = Surfaces::new(window, size)?;
+        let surfaces = Surfaces::new(window, config.size)?;
 
         let servo = ServoBuilder::default()
+            .opts(config.storage.servo_opts())
             .event_loop_waker(Box::new(waker))
             .protocol_registry(internal::registry(internal_pages))
             .build();
@@ -63,7 +64,7 @@ impl Engine {
         let blocker = Rc::new(blocker);
         let pages = Rc::new(Pages::new(
             surfaces.page(),
-            scale,
+            config.scale,
             Rc::clone(&blocker) as Rc<dyn RequestFilter>,
             blocker,
             Box::new(request_redraw),

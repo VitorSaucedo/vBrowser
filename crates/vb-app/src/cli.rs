@@ -1,4 +1,5 @@
-//! Command line: `vbrowser [ADDRESS...]` opens each address in its own tab.
+//! Command line: `vbrowser [--temporary-profile] [ADDRESS...]` opens each
+//! address in its own tab.
 
 use vb_engine::{SearchEngine, WebAddress};
 
@@ -17,6 +18,28 @@ pub(crate) fn startup_addresses(
         .filter(|arg| !arg.starts_with('-'))
         .filter_map(|arg| omnibox::resolve(&arg, search))
         .collect()
+}
+
+/// Option that keeps pages from storing anything after the browser closes,
+/// for tests and measurements that must not depend on earlier runs.
+const TEMPORARY_PROFILE: &str = "--temporary-profile";
+
+/// Where pages keep their data.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ProfileMode {
+    /// In the user's profile, kept across restarts.
+    Default,
+    /// Nowhere: a temporary directory deleted on exit.
+    Temporary,
+}
+
+/// The profile mode the arguments ask for.
+pub(crate) fn profile_mode(args: &[String]) -> ProfileMode {
+    if args.iter().any(|arg| arg == TEMPORARY_PROFILE) {
+        ProfileMode::Temporary
+    } else {
+        ProfileMode::Default
+    }
 }
 
 /// The program's arguments, skipping its name and any that are not valid UTF-8.
@@ -67,6 +90,17 @@ mod tests {
     #[test]
     fn other_text_becomes_a_search() {
         assert_eq!(addresses(&["rust lang"]), [SEARCH.search("rust lang")]);
+    }
+
+    #[test]
+    fn temporary_profile_is_an_option() {
+        let args = |list: &[&str]| list.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>();
+        assert_eq!(profile_mode(&args(&["servo.org"])), ProfileMode::Default);
+        let temporary = args(&["--temporary-profile", "servo.org"]);
+        assert_eq!(profile_mode(&temporary), ProfileMode::Temporary);
+        // It is not mistaken for an address.
+        let opened = startup_addresses(temporary, SEARCH);
+        assert_eq!(opened, [address("https://servo.org")]);
     }
 
     #[test]

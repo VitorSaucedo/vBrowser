@@ -89,7 +89,9 @@ sample() {
 measure() {
   local slot=$1 ref=$2 run=$3 elapsed=0
   echo "==> $ref, run $run/$RUNS (${DURATION}s)"
-  "$work/bin-$slot" "${SITES[@]}" >/dev/null 2>&1 &
+  # A temporary profile keeps runs independent of each other; refs that
+  # predate the option skip it like any other option.
+  "$work/bin-$slot" --temporary-profile "${SITES[@]}" >/dev/null 2>&1 &
   browser_pid=$!
   while (( elapsed < DURATION )); do
     sleep "$INTERVAL"
