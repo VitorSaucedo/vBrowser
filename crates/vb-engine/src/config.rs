@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use servo::Opts;
+use servo::{Opts, Preferences};
 
 use crate::{ScaleFactor, SurfaceSize};
 
@@ -33,6 +33,19 @@ impl WebStorage {
     }
 }
 
+/// Servo's preferences: its defaults, plus web features that are off by
+/// default in Servo 0.9.0 but that common sites cannot work without.
+///
+/// - `IntersectionObserver`: GitHub's scripts stop at it (its two-factor page
+///   never moves on), and lazy loading on many sites depends on it.
+///   servoshell turns it on among its experimental features.
+pub(crate) fn servo_preferences() -> Preferences {
+    Preferences {
+        dom_intersection_observer_enabled: true,
+        ..Preferences::default()
+    }
+}
+
 /// How the engine starts: see [`crate::Engine::new`].
 #[derive(Debug, Clone)]
 pub struct EngineConfig {
@@ -53,6 +66,13 @@ mod tests {
         let opts = WebStorage::Persistent(PathBuf::from("/p/web")).servo_opts();
         assert_eq!(opts.config_dir, Some(PathBuf::from("/p/web")));
         assert!(!opts.temporary_storage);
+    }
+
+    #[test]
+    fn intersection_observer_is_on() {
+        let preferences = servo_preferences();
+        assert!(preferences.dom_intersection_observer_enabled);
+        assert!(!Preferences::default().dom_intersection_observer_enabled);
     }
 
     #[test]
