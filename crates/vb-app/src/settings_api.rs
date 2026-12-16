@@ -147,8 +147,7 @@ mod tests {
         }
     }
 
-    const DEFAULT_JSON: &str =
-        r#"{"search":"google","blocking":"on","suspend_after_minutes":"20","max_live_tabs":"6"}"#;
+    const DEFAULT_JSON: &str = r#"{"search":"google","blocking":"on","suspend_after_minutes":"20","max_live_tabs":"6","history":"on"}"#;
 
     #[test]
     fn reads_the_current_settings() {
