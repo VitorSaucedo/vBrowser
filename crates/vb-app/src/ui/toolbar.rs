@@ -3,6 +3,7 @@
 
 use egui::scroll_area::ScrollBarVisibility;
 use egui::{Align, Layout, ScrollArea, vec2};
+use vb_engine::LoadState;
 use vb_theme::METRICS;
 
 use super::address::AddressField;
@@ -54,9 +55,14 @@ impl Toolbar {
             if icons::button(ui, Icon::Forward, can_go_forward, forward, regular).clicked() {
                 self.navigate(actions, Action::Forward);
             }
-            let reload = strings.get(Text::Reload);
-            if icons::button(ui, Icon::Reload, active.is_some(), reload, regular).clicked() {
-                self.navigate(actions, Action::Reload);
+            let loading = state.is_some_and(|state| state.load == LoadState::Loading);
+            let (icon, label, action) = if loading {
+                (Icon::Close, Text::Stop, Action::Stop)
+            } else {
+                (Icon::Reload, Text::Reload, Action::Reload)
+            };
+            if icons::button(ui, icon, active.is_some(), strings.get(label), regular).clicked() {
+                self.navigate(actions, action);
             }
             ui.add_space(METRICS.spacing);
 

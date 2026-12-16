@@ -13,6 +13,7 @@ use vb_theme::{METRICS, Palette, TYPOGRAPHY};
 use super::badge::Badge;
 use super::icons::{self, ButtonSize, Icon};
 use super::style::{self, LINE_WIDTH, color};
+use super::zoom_badge::ZoomBadge;
 use super::{Action, TabInfo};
 use crate::i18n::{Strings, Text};
 use crate::pages;
@@ -98,9 +99,14 @@ impl AddressField {
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     let blocked = state.map_or(0, |state| state.blocked);
                     let badge = Badge::new(ui, blocked, info.site.as_ref());
+                    let zoom = ZoomBadge::new(ui, info.zoom);
                     let spacing = ui.spacing().item_spacing.x;
-                    let badge_width = badge.as_ref().map_or(0.0, |badge| badge.width() + spacing);
-                    self.field(ui, id, loading, badge_width, strings, actions);
+                    let badges_width = badge.as_ref().map_or(0.0, |badge| badge.width() + spacing)
+                        + zoom.as_ref().map_or(0.0, |zoom| zoom.width() + spacing);
+                    self.field(ui, id, loading, badges_width, strings, actions);
+                    if let Some(zoom) = zoom {
+                        zoom.show(ui, strings, actions);
+                    }
                     if let Some(badge) = badge {
                         badge.show(ui, strings, actions);
                     }

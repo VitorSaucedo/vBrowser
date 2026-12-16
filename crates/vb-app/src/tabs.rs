@@ -4,10 +4,14 @@
 use std::collections::HashMap;
 use std::time::Instant;
 
-use vb_engine::{Engine, PageId, SuspendedPage, WebAddress};
-use vb_tabs::{Activity, SuspensionPolicy, TabId, TabIds, TabStrip};
+use vb_engine::{Engine, PageId, PageState, SuspendedPage, WebAddress};
+use vb_tabs::{Activity, ClosedTab, ClosedTabs, SuspensionPolicy, TabId, TabIds, TabStrip};
 
+use crate::pages;
 use crate::ui::TabInfo;
+
+/// How many closed tabs Ctrl+Shift+T can bring back.
+const CLOSED_KEPT: usize = 10;
 
 /// What a tab currently holds.
 #[derive(Debug)]
@@ -28,6 +32,8 @@ pub(crate) struct BrowserTabs {
     by_page: HashMap<PageId, TabId>,
     activity: Activity<TabId>,
     policy: SuspensionPolicy,
+    /// Recently closed tabs, for this session only.
+    closed: ClosedTabs<WebAddress>,
 }
 
 impl BrowserTabs {
@@ -39,6 +45,7 @@ impl BrowserTabs {
             by_page: HashMap::new(),
             activity: Activity::default(),
             policy,
+            closed: ClosedTabs::new(CLOSED_KEPT),
         }
     }
 
@@ -61,6 +68,21 @@ impl BrowserTabs {
 
     pub(crate) fn previous(&self) -> Option<TabId> {
         self.strip.previous()
+    }
+
+    /// The tab at `index`, 0 being the leftmost.
+    pub(crate) fn nth(&self, index: usize) -> Option<TabId> {
+        self.strip.get(index)
+    }
+
+    /// The rightmost tab.
+    pub(crate) fn last(&self) -> Option<TabId> {
+        self.strip.last()
+    }
+
+    /// The pages of the tabs that are not suspended.
+    pub(crate) fn live_pages(&self) -> impl Iterator<Item = PageId> + '_ {
+        self.by_page.keys().copied()
     }
 
     /// The tab holding `page`, if it is live.
@@ -107,8 +129,34 @@ impl BrowserTabs {
         }
     }
 
+    /// Opens the most recently closed tab again where it was, and activates
+    /// it. Its history (back and forward) is not restored. Returns `false`
+    /// when there is none.
+    pub(crate) fn reopen_closed(&mut self, engine: &mut Engine, now: Instant) -> bool {
+        let Some(ClosedTab {
+            page: address,
+            index,
+        }) = self.closed.pop()
+        else {
+            return false;
+        };
+        let page = engine.open_page(address);
+        let tab = self.track(page);
+        self.strip.insert_at(index, tab);
+        self.activate(engine, tab, now);
+        true
+    }
+
     /// Closes `tab` and activates its neighbor if it was active.
     pub(crate) fn close(&mut self, engine: &mut Engine, tab: TabId, now: Instant) {
+        if let Some(index) = self.strip.index_of(tab)
+            && let Some(address) = self.address(engine, tab)
+        {
+            self.closed.push(ClosedTab {
+                page: address,
+                index,
+            });
+        }
         let next = self.strip.remove(tab);
         self.activity.forget(tab);
         if let Some(TabPage::Live(page)) = self.pages.remove(&tab) {
@@ -166,19 +214,28 @@ impl BrowserTabs {
     pub(crate) fn infos(&self, engine: &Engine) -> Vec<TabInfo> {
         self.strip
             .iter()
-            .map(|tab| {
-                let state = match self.pages.get(&tab) {
-                    Some(TabPage::Live(page)) => engine.page_state(*page),
-                    Some(TabPage::Suspended(suspended)) => Some(suspended.state()),
-                    None => None,
-                };
-                TabInfo {
-                    tab,
-                    state,
-                    site: None,
-                }
+            .map(|tab| TabInfo {
+                tab,
+                state: self.state(engine, tab),
+                site: None,
+                zoom: None,
             })
             .collect()
+    }
+
+    /// The address to reopen `tab` at, unless it shows nothing worth
+    /// reopening (an empty new tab page).
+    fn address(&self, engine: &Engine, tab: TabId) -> Option<WebAddress> {
+        let state = self.state(engine, tab)?;
+        let url = state.url.as_deref().filter(|url| !pages::is_new_tab(url))?;
+        WebAddress::parse(url).ok()
+    }
+
+    fn state(&self, engine: &Engine, tab: TabId) -> Option<PageState> {
+        match self.pages.get(&tab)? {
+            TabPage::Live(page) => engine.page_state(*page),
+            TabPage::Suspended(suspended) => Some(suspended.state()),
+        }
     }
 
     fn track(&mut self, page: PageId) -> TabId {

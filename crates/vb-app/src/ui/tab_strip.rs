@@ -1,8 +1,8 @@
 //! Inactive tabs drawn as compact chips, and the width rules shared with the active tab.
 
 use egui::text::{LayoutJob, TextWrapping};
-use egui::{CornerRadius, FontId, Rect, Sense, Stroke, StrokeKind, Vec2, pos2, vec2};
-use vb_engine::PageState;
+use egui::{CornerRadius, FontId, Rect, Sense, Spinner, Stroke, StrokeKind, Vec2, pos2, vec2};
+use vb_engine::{LoadState, PageState};
 use vb_tabs::TabId;
 use vb_theme::{METRICS, TYPOGRAPHY};
 
@@ -10,6 +10,9 @@ use super::icons::{self, ButtonSize, Icon};
 use super::style::{LINE_WIDTH, color};
 use super::{Action, TabInfo};
 use crate::i18n::{Strings, Text};
+
+/// Side of the loading spinner on a chip.
+const SPINNER_SIZE: f32 = 12.0;
 
 /// Widths of the active tab (address field) and of each inactive chip.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -97,8 +100,22 @@ pub(super) fn chip(
     } else {
         palette.text_muted
     });
-    let left = rect.left() + f32::from(METRICS.field_padding);
+    let mut left = rect.left() + f32::from(METRICS.field_padding);
     let right = close_rect.left() - ui.spacing().item_spacing.x / 2.0;
+    let loading = tab
+        .state
+        .as_ref()
+        .is_some_and(|state| state.load == LoadState::Loading);
+    if loading {
+        let spinner = Rect::from_min_size(
+            pos2(left, rect.center().y - SPINNER_SIZE / 2.0),
+            Vec2::splat(SPINNER_SIZE),
+        );
+        Spinner::new()
+            .color(color(palette.accent))
+            .paint_at(ui, spinner);
+        left += SPINNER_SIZE + ui.spacing().item_spacing.x;
+    }
     let mut job = LayoutJob::simple_singleline(
         text.to_owned(),
         FontId::proportional(TYPOGRAPHY.body_size),

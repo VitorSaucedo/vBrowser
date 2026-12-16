@@ -106,3 +106,7 @@ appearance_system = Igual ao sistema
 appearance_light = Claro
 appearance_dark = Escuro
 settings_appearance_hint = Vale para o Vbrowser e para os sites que têm versão clara e escura.
+
+# Parar o carregamento e zoom
+stop = Parar
+reset_zoom = Voltar ao tamanho normal (100%)

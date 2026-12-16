@@ -4,7 +4,8 @@
 use std::time::Instant;
 
 use vb_engine::{
-    ControlAnswer, ControlChange, ControlKind, EngineEvent, PageControl, PageState, WebAddress,
+    ControlAnswer, ControlChange, ControlKind, EngineEvent, LoadState, PageControl, PageState,
+    WebAddress,
 };
 use vb_storage::{Appearance, Blocking};
 use vb_tabs::TabId;
@@ -16,9 +17,10 @@ use crate::file_picker;
 use crate::history;
 use crate::i18n::Text;
 use crate::pages;
-use crate::shortcuts::Command;
+use crate::shortcuts::{self, Command};
 use crate::site_exceptions;
 use crate::ui::{Action, SiteBlocking, SiteBlockingState, omnibox};
+use crate::zoom::ZoomStep;
 
 impl Running {
     /// Reflects pages opened or closed by content in the tab strip.
@@ -34,7 +36,7 @@ impl Running {
                         self.history.page_loaded(&state, history::now());
                     }
                 }
-                EngineEvent::AddressChanged(_) => {}
+                EngineEvent::AddressChanged(page) => self.apply_site_zoom(page),
                 EngineEvent::TitleChanged(page) => {
                     if let Some(state) = self.engine.page_state(page) {
                         self.history.title_changed(&state);
@@ -76,6 +78,7 @@ impl Running {
     }
 
     pub(super) fn run_command(&mut self, command: Command) {
+        tracing::debug!(?command, "shortcut");
         match command {
             Command::NewTab => self.new_tab(),
             Command::CloseTab => {
@@ -96,6 +99,38 @@ impl Running {
             Command::FocusAddress => self.ui.focus_address(),
             Command::OpenSettings => self.open_internal(pages::SETTINGS),
             Command::OpenHistory => self.open_internal(pages::HISTORY),
+            Command::Reload => self.engine.reload(),
+            Command::Stop => self.engine.stop(),
+            Command::Back => self.engine.go_back(),
+            Command::Forward => self.engine.go_forward(),
+            Command::ReopenClosedTab => {
+                self.tabs.reopen_closed(&mut self.engine, Instant::now());
+            }
+            Command::GoToTab(index) => {
+                if let Some(tab) = self.tabs.nth(index) {
+                    self.activate_tab(tab);
+                }
+            }
+            Command::GoToLastTab => {
+                if let Some(tab) = self.tabs.last() {
+                    self.activate_tab(tab);
+                }
+            }
+            Command::Zoom(step) => self.zoom_active(step),
+            Command::ToggleFullScreen => self.toggle_full_screen(),
+        }
+    }
+
+    /// What decides whether Esc stops a load: the active page is loading
+    /// and the keyboard is the page's, not the address field's or a dialog's.
+    pub(super) fn shortcut_context(&self) -> shortcuts::Context {
+        let loading = self
+            .engine
+            .active_page()
+            .and_then(|page| self.engine.page_state(page))
+            .is_some_and(|state| state.load == LoadState::Loading);
+        shortcuts::Context {
+            can_stop: loading && !self.ui.wants_keyboard(),
         }
     }
 
@@ -109,6 +144,8 @@ impl Running {
             Action::Back => self.engine.go_back(),
             Action::Forward => self.engine.go_forward(),
             Action::Reload => self.engine.reload(),
+            Action::Stop => self.engine.stop(),
+            Action::ResetZoom => self.zoom_active(ZoomStep::Reset),
             Action::NewTab => self.new_tab(),
             Action::CloseTab(tab) => self.close_tab(tab),
             Action::ActivateTab(tab) => self.activate_tab(tab),

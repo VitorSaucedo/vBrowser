@@ -21,6 +21,7 @@ mod shortcuts;
 mod site_exceptions;
 mod tabs;
 mod ui;
+mod zoom;
 
 use anyhow::Context as _;
 use vb_engine::WebAddress;
