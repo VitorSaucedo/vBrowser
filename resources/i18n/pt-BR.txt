@@ -82,3 +82,19 @@ history_cancel = Cancelar
 history_more = Carregar mais
 history_load_failed = Não foi possível carregar o histórico.
 history_action_failed = Não foi possível concluir a ação.
+
+# Controles das páginas (diálogos, menu do botão direito, envio de arquivos)
+dialog_title = Mensagem da página
+dialog_ok = OK
+dialog_cancel = Cancelar
+menu_copy_link = Copiar endereço do link
+menu_open_link_in_new_tab = Abrir link em nova aba
+menu_copy_image_link = Copiar endereço da imagem
+menu_open_image_in_new_tab = Abrir imagem em nova aba
+menu_cut = Recortar
+menu_copy = Copiar
+menu_paste = Colar
+menu_select_all = Selecionar tudo
+file_picker_title = Escolher arquivo para enviar
+file_picker_filter = Arquivos aceitos pela página
+color_picker_title = Escolher cor
