@@ -9,4 +9,4 @@ mod settings;
 
 pub use database::{Database, LoadedSettings, StorageError};
 pub use profile::{Os, Profile, ProfileError};
-pub use settings::{Blocking, IdleMinutes, LiveTabs, SearchProvider, Settings};
+pub use settings::{Blocking, IdleMinutes, LiveTabs, SearchProvider, SettingError, Settings};
