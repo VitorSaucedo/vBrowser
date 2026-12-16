@@ -6,34 +6,44 @@ use vb_engine::{
 };
 use vb_shield::{Decision, Shield};
 
-/// The engine's request filter and element hider, backed by a [`Shield`].
+/// The engine's request filter and element hider, backed by a [`Shield`],
+/// or allowing and showing everything when blocking is off.
 #[derive(Debug)]
-pub(crate) struct ShieldBlocker(Shield);
+pub(crate) struct ShieldBlocker(Option<Shield>);
 
 impl ShieldBlocker {
+    /// Blocks what `shield` blocks.
     pub(crate) fn new(shield: Shield) -> Self {
-        Self(shield)
+        Self(Some(shield))
+    }
+
+    /// Blocks nothing; no filter engine is loaded, which saves its memory.
+    pub(crate) fn off() -> Self {
+        Self(None)
     }
 }
 
 impl ElementHider for ShieldBlocker {
     fn page_selectors(&self, page_url: &Url) -> Vec<String> {
-        self.0.page_selectors(page_url.as_str())
+        self.0
+            .as_ref()
+            .map_or_else(Vec::new, |shield| shield.page_selectors(page_url.as_str()))
     }
 
     fn class_id_selectors(&self, page_url: &Url, found: &PageClasses) -> Vec<String> {
-        self.0
-            .class_id_selectors(page_url.as_str(), &found.classes, &found.ids)
+        self.0.as_ref().map_or_else(Vec::new, |shield| {
+            shield.class_id_selectors(page_url.as_str(), &found.classes, &found.ids)
+        })
     }
 }
 
 impl RequestFilter for ShieldBlocker {
     fn check(&self, request: &ResourceRequest<'_>) -> FilterDecision {
+        let Some(shield) = &self.0 else {
+            return FilterDecision::Allow;
+        };
         let page_url = request.page_url.map_or("", |url| url.as_str());
-        match self
-            .0
-            .check(request.url.as_str(), page_url, kind(request.kind))
-        {
+        match shield.check(request.url.as_str(), page_url, kind(request.kind)) {
             Decision::Allow => FilterDecision::Allow,
             Decision::Block => FilterDecision::Block,
         }
@@ -86,6 +96,27 @@ mod tests {
             ids: Vec::new(),
         };
         assert_eq!(blocker.class_id_selectors(&page, &found), [".ad-box"]);
+    }
+
+    #[test]
+    fn off_blocks_and_hides_nothing() {
+        let blocker = ShieldBlocker::off();
+        let page = Url::parse("https://news.example/").unwrap();
+        assert_eq!(
+            check(
+                &blocker,
+                "https://ads.example/a.js",
+                Some(page.as_str()),
+                ResourceKind::Script
+            ),
+            FilterDecision::Allow
+        );
+        assert!(blocker.page_selectors(&page).is_empty());
+        let found = PageClasses {
+            classes: vec!["ad".to_owned()],
+            ids: Vec::new(),
+        };
+        assert!(blocker.class_id_selectors(&page, &found).is_empty());
     }
 
     #[test]

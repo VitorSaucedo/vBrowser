@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use egui::{Frame, LayerId, Margin, PaintCallback, Panel, Stroke};
 use egui_glow::{CallbackFn, EguiGlow, EventResponse};
-use vb_engine::{PageCompositor, PageRect, PageState, SurfaceSize, WebAddress};
+use vb_engine::{PageCompositor, PageRect, PageState, SurfaceSize};
 use vb_tabs::TabId;
 use vb_theme::{LIGHT, METRICS};
 use winit::event::WindowEvent;
@@ -29,8 +29,9 @@ const TOOLBAR_SIDE_MARGIN: i8 = 8;
 /// Something the user asked the browser to do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Action {
-    /// Navigate the active tab.
-    Open(WebAddress),
+    /// Navigate the active tab to address field text: an address, or text
+    /// to search for with the configured search engine.
+    Go(String),
     Back,
     Forward,
     Reload,

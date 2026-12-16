@@ -1,15 +1,35 @@
-//! Chooses where pages keep their data: the user's profile, or nowhere.
+//! Opens the user's profile at startup: where pages keep their data, and the
+//! user's settings. Nothing here stops the browser from starting: a profile
+//! or database that cannot be used falls back to temporary storage and
+//! default settings, and the problem is reported.
 
 use std::path::PathBuf;
 
 use vb_engine::WebStorage;
-use vb_storage::{Os, Profile, ProfileError};
+use vb_storage::{Database, Os, Profile, ProfileError, Settings, StorageError};
 
 use crate::cli::ProfileMode;
 
-/// How the storage was chosen, to log once Servo has installed the logger.
+/// What startup found in the profile.
 #[derive(Debug)]
-pub(crate) enum ProfileOutcome {
+pub(crate) struct Startup {
+    /// Where pages keep cookies and site storage.
+    pub(crate) storage: WebStorage,
+    /// The user's settings, or the defaults.
+    pub(crate) settings: Settings,
+    /// What happened, to log once Servo has installed the logger.
+    pub(crate) report: Report,
+}
+
+/// How the profile and the settings were opened.
+#[derive(Debug)]
+pub(crate) struct Report {
+    profile: ProfileOutcome,
+    settings: SettingsOutcome,
+}
+
+#[derive(Debug)]
+enum ProfileOutcome {
     /// The user's profile is in use.
     Opened(Profile),
     /// A temporary profile was asked for.
@@ -18,84 +38,184 @@ pub(crate) enum ProfileOutcome {
     Failed(ProfileError),
 }
 
-impl ProfileOutcome {
-    /// Reports the outcome. The profile path holds the user's name, so it is
+#[derive(Debug)]
+enum SettingsOutcome {
+    /// Read from the profile; these keys held invalid values.
+    Loaded { invalid: Vec<String> },
+    /// No profile to read them from: defaults, nothing saved.
+    Defaults,
+    /// The database could not be read; defaults are used.
+    Failed(StorageError),
+}
+
+impl Report {
+    /// Logs the outcome. The profile path holds the user's name, so it is
     /// only logged at debug level (RUST-06).
     pub(crate) fn log(&self) {
-        match self {
-            Self::Opened(profile) => {
+        match &self.profile {
+            ProfileOutcome::Opened(profile) => {
                 tracing::info!("profile opened");
                 tracing::debug!(dir = %profile.dir().display(), "profile directory");
             }
-            Self::Temporary => {
+            ProfileOutcome::Temporary => {
                 tracing::info!("temporary profile: pages keep no data after closing");
             }
-            Self::Failed(error) => tracing::error!(
+            ProfileOutcome::Failed(error) => tracing::error!(
                 %error,
                 "could not open the profile; pages keep no data after closing"
             ),
         }
+        match &self.settings {
+            SettingsOutcome::Loaded { invalid } => {
+                for key in invalid {
+                    tracing::warn!(key, "invalid stored setting; using its default");
+                }
+            }
+            SettingsOutcome::Defaults => tracing::debug!("default settings"),
+            SettingsOutcome::Failed(error) => {
+                tracing::error!(%error, "could not read the settings; using defaults");
+            }
+        }
     }
 }
 
-/// Where pages keep their data in `mode`. A profile that cannot be opened
-/// falls back to temporary storage rather than keeping the browser closed.
-pub(crate) fn web_storage(mode: ProfileMode) -> (WebStorage, ProfileOutcome) {
-    choose(mode, || {
+/// Opens the profile `mode` asks for, in its platform location.
+pub(crate) fn open(mode: ProfileMode) -> Startup {
+    open_with(mode, || {
         Profile::default_dir(Os::CURRENT, |name| std::env::var_os(name))
     })
 }
 
-fn choose(
-    mode: ProfileMode,
-    locate: impl FnOnce() -> Result<PathBuf, ProfileError>,
-) -> (WebStorage, ProfileOutcome) {
-    if mode == ProfileMode::Temporary {
-        return (WebStorage::Temporary, ProfileOutcome::Temporary);
-    }
-    match locate().and_then(Profile::open) {
-        Ok(profile) => (
-            WebStorage::Persistent(profile.web_dir()),
-            ProfileOutcome::Opened(profile),
+fn open_with(mode: ProfileMode, locate: impl FnOnce() -> Result<PathBuf, ProfileError>) -> Startup {
+    let profile = if mode == ProfileMode::Temporary {
+        ProfileOutcome::Temporary
+    } else {
+        match locate().and_then(Profile::open) {
+            Ok(profile) => ProfileOutcome::Opened(profile),
+            Err(error) => ProfileOutcome::Failed(error),
+        }
+    };
+    let (storage, settings, settings_outcome) = match &profile {
+        ProfileOutcome::Opened(opened) => {
+            let (settings, outcome) = load_settings(opened);
+            (WebStorage::Persistent(opened.web_dir()), settings, outcome)
+        }
+        ProfileOutcome::Temporary | ProfileOutcome::Failed(_) => (
+            WebStorage::Temporary,
+            Settings::default(),
+            SettingsOutcome::Defaults,
         ),
-        Err(error) => (WebStorage::Temporary, ProfileOutcome::Failed(error)),
+    };
+    Startup {
+        storage,
+        settings,
+        report: Report {
+            profile,
+            settings: settings_outcome,
+        },
+    }
+}
+
+fn load_settings(profile: &Profile) -> (Settings, SettingsOutcome) {
+    match Database::open(profile).and_then(|database| database.load_settings()) {
+        Ok(loaded) => (
+            loaded.settings,
+            SettingsOutcome::Loaded {
+                invalid: loaded.invalid,
+            },
+        ),
+        Err(error) => (Settings::default(), SettingsOutcome::Failed(error)),
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use vb_storage::{Blocking, SearchProvider};
+
     use super::*;
 
-    fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("vb-app-test-{}-{name}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        dir
+    /// A fresh directory under the system temporary directory, removed on drop.
+    struct Scratch(PathBuf);
+
+    impl Scratch {
+        fn new(name: &str) -> Self {
+            let dir =
+                std::env::temp_dir().join(format!("vb-app-test-{}-{name}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            Self(dir)
+        }
+    }
+
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
     }
 
     #[test]
     fn temporary_mode_never_touches_the_profile() {
-        let (storage, outcome) = choose(ProfileMode::Temporary, || {
+        let startup = open_with(ProfileMode::Temporary, || {
             panic!("the profile must not be located")
         });
-        assert_eq!(storage, WebStorage::Temporary);
-        assert!(matches!(outcome, ProfileOutcome::Temporary));
+        assert_eq!(startup.storage, WebStorage::Temporary);
+        assert_eq!(startup.settings, Settings::default());
+        assert!(matches!(startup.report.profile, ProfileOutcome::Temporary));
     }
 
     #[test]
     fn default_mode_keeps_pages_data_in_the_profile() {
-        let dir = scratch("default");
-        let (storage, outcome) = choose(ProfileMode::Default, || Ok(dir.clone()));
-        assert_eq!(storage, WebStorage::Persistent(dir.join("web")));
-        assert!(matches!(outcome, ProfileOutcome::Opened(_)));
-        std::fs::remove_dir_all(&dir).unwrap();
+        let scratch = Scratch::new("default");
+        let startup = open_with(ProfileMode::Default, || Ok(scratch.0.clone()));
+        assert_eq!(
+            startup.storage,
+            WebStorage::Persistent(scratch.0.join("web"))
+        );
+        assert!(matches!(startup.report.profile, ProfileOutcome::Opened(_)));
+        assert!(matches!(
+            startup.report.settings,
+            SettingsOutcome::Loaded { .. }
+        ));
+    }
+
+    #[test]
+    fn stored_settings_are_used() {
+        let scratch = Scratch::new("stored");
+        let profile = Profile::open(scratch.0.clone()).unwrap();
+        let stored = Settings {
+            search: SearchProvider::DuckDuckGo,
+            blocking: Blocking::Off,
+            ..Settings::default()
+        };
+        Database::open(&profile)
+            .unwrap()
+            .save_settings(&stored)
+            .unwrap();
+        let startup = open_with(ProfileMode::Default, || Ok(scratch.0.clone()));
+        assert_eq!(startup.settings, stored);
+    }
+
+    #[test]
+    fn an_unreadable_database_falls_back_to_defaults() {
+        let scratch = Scratch::new("unreadable");
+        let profile = Profile::open(scratch.0.clone()).unwrap();
+        std::fs::write(profile.database_path(), b"not a database").unwrap();
+        let startup = open_with(ProfileMode::Default, || Ok(scratch.0.clone()));
+        assert_eq!(startup.settings, Settings::default());
+        assert!(matches!(
+            startup.report.settings,
+            SettingsOutcome::Failed(_)
+        ));
+        // Pages still keep their data.
+        assert!(matches!(startup.storage, WebStorage::Persistent(_)));
     }
 
     #[test]
     fn an_unusable_profile_falls_back_to_temporary_storage() {
-        let (storage, outcome) = choose(ProfileMode::Default, || {
+        let startup = open_with(ProfileMode::Default, || {
             Err(ProfileError::NoDataDir("HOME"))
         });
-        assert_eq!(storage, WebStorage::Temporary);
-        assert!(matches!(outcome, ProfileOutcome::Failed(_)));
+        assert_eq!(startup.storage, WebStorage::Temporary);
+        assert_eq!(startup.settings, Settings::default());
+        assert!(matches!(startup.report.profile, ProfileOutcome::Failed(_)));
     }
 }
