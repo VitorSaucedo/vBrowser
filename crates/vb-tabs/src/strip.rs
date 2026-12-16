@@ -71,6 +71,30 @@ impl<K: Copy + Eq> TabStrip<K> {
         }
     }
 
+    /// Adds a tab at `index` (0 is the leftmost), or at the end when the
+    /// strip is shorter, as reopening a closed tab does. Duplicates are ignored.
+    pub fn insert_at(&mut self, index: usize, key: K) {
+        if !self.contains(key) {
+            let index = index.min(self.len());
+            self.entries.insert(index, Entry { key, opener: None });
+        }
+    }
+
+    /// Where `key` is, 0 being the leftmost tab.
+    pub fn index_of(&self, key: K) -> Option<usize> {
+        self.position(key)
+    }
+
+    /// The tab at `index`, 0 being the leftmost.
+    pub fn get(&self, index: usize) -> Option<K> {
+        self.entries.get(index).map(|entry| entry.key)
+    }
+
+    /// The rightmost tab.
+    pub fn last(&self) -> Option<K> {
+        self.entries.last().map(|entry| entry.key)
+    }
+
     /// Adds a tab opened from `opener` (a link or `window.open`).
     ///
     /// It goes right after the opener and after the tabs the opener already
@@ -287,5 +311,30 @@ mod tests {
     fn cycling_without_active_tab_does_nothing() {
         let tabs = strip(&[1, 2]);
         assert_eq!(tabs.next(), None);
+    }
+
+    #[test]
+    fn tabs_go_back_where_they_were() {
+        let mut tabs = TabStrip::new();
+        tabs.push(1);
+        tabs.push(2);
+        tabs.insert_at(1, 3);
+        assert_eq!(tabs.iter().collect::<Vec<_>>(), [1, 3, 2]);
+        tabs.insert_at(99, 4);
+        tabs.insert_at(0, 2);
+        assert_eq!(tabs.iter().collect::<Vec<_>>(), [1, 3, 2, 4]);
+        assert_eq!(tabs.index_of(2), Some(2));
+        assert_eq!(tabs.index_of(9), None);
+    }
+
+    #[test]
+    fn tabs_are_found_by_position() {
+        let mut tabs = TabStrip::new();
+        assert_eq!(tabs.last(), None);
+        tabs.push(1);
+        tabs.push(2);
+        assert_eq!(tabs.get(0), Some(1));
+        assert_eq!(tabs.get(2), None);
+        assert_eq!(tabs.last(), Some(2));
     }
 }
