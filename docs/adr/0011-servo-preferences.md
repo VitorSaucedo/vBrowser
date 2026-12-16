@@ -1,4 +1,4 @@
-# 0011: Turn on IntersectionObserver in Servo
+# 0011: Which of Servo's experimental web features to turn on
 
 - Status: accepted
 - Date: 2026-12-15
@@ -10,29 +10,52 @@ sign-in was approved. With page console output logged (debug level), its
 scripts failed with `IntersectionObserver is not defined`, which stops them
 before the code that waits for the approval and submits the form.
 
-Servo 0.9.0 implements `IntersectionObserver` (about 1400 lines; open TODOs
-cover `overflow: clip`, cross-origin frames and the v2 visibility checks)
-behind the `dom_intersection_observer_enabled` preference, off by default.
-servoshell turns it on with its other experimental web platform features
-(`--enable-experimental-web-platform-features`).
+Servo 0.9.0 ships 21 web features behind preferences, all off by default;
+servoshell turns them all on with
+`--enable-experimental-web-platform-features`. `IntersectionObserver` is one
+of them (about 1400 lines; open TODOs cover `overflow: clip`, cross-origin
+frames and the v2 visibility checks). Two more facts weigh on the choice:
+
+- `navigator.clipboard.readText()` skips the clipboard read permission check
+  (a `TODO` in 0.9.0), so with the Clipboard API on, any page could read
+  what the user copied, passwords included.
+- Without a permission prompt in the embedder, Servo denies every permission
+  request (notifications, permissions, protocol handlers), so those APIs
+  would exist but always fail.
 
 ## Decision
 
-- `vb-engine` starts Servo with its default preferences plus
-  `dom_intersection_observer_enabled` (`config::servo_preferences`). Further
-  preferences are added there, one by one, each with the site problem that
-  justified it.
-- Experimental features are not turned on wholesale: each one is a
-  compatibility and stability risk on every page.
-  `dom_adoptedstylesheet_enabled` (ADR 0009) stays off; servoshell does not
-  list it among its experimental features either.
+`vb-engine` starts Servo with its defaults plus the 16 features that only
+make more sites work (`preferences::servo_preferences`):
+
+- APIs: IntersectionObserver, IndexedDB, CSS Font Loading (FontFace),
+  `document.execCommand`, File and Directory Entries, Storage Manager,
+  Sanitizer, OffscreenCanvas, WebGL2;
+- CSS: `aspect-ratio` on non-replaced boxes, `backdrop-filter`, multi-column
+  layout, container queries, elliptical corners, variable fonts, writing
+  modes.
+
+Kept off:
+
+- Clipboard API: reads the clipboard without permission (pillar 2).
+- WebGPU: large GPU and memory cost for few sites (pillar 1).
+- Notifications, Permissions API, `registerProtocolHandler`: need a
+  permission prompt the browser does not have; reconsider with one.
+- `adoptedStyleSheets` (ADR 0009) is not in servoshell's list either and
+  stays off.
 
 ## Consequences
 
-- GitHub's scripts run, and so does lazy loading on sites that rely on the
-  observer instead of falling back to loading everything.
-- Pages that use observers make Servo compute intersections as they render;
-  no change in memory or CPU was noticed on the pages tried, but nothing was
-  measured.
-- Edge cases listed in Servo's TODOs may report wrong intersections (clipped
-  content, cross-origin frames).
+- GitHub sign-in with GitHub Mobile works; lazy loading, IndexedDB-backed
+  sites, editors and newer CSS layouts have a better chance.
+- A smoke test on 7 sites (g1, uol, Wikipedia, GitHub, MDN, Hacker News,
+  docs.rs; debug build, 30 s each, 2026-12-15) showed no panic, no exit and
+  the same console and Servo errors with and without the 15 added features.
+  Rendering was not compared.
+- Experimental code runs on every page that uses these features: when a site
+  breaks, the console log (`RUST_LOG=vb_engine::console=debug`) and this list
+  are the first places to look.
+- WebGL2 widens the fingerprinting surface a little, as WebGL already does.
+- Each Servo update (GIT-07) must recheck this list: features may become
+  default (the `they_were_off_by_default` test notices) or get fixed, such as
+  the clipboard permission check.

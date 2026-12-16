@@ -56,7 +56,7 @@ impl Engine {
 
         let servo = ServoBuilder::default()
             .opts(config.storage.servo_opts())
-            .preferences(crate::config::servo_preferences())
+            .preferences(crate::preferences::servo_preferences())
             .event_loop_waker(Box::new(waker))
             .protocol_registry(internal::registry(internal_pages))
             .build();

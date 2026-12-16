@@ -12,6 +12,7 @@ mod input;
 mod internal;
 mod page;
 mod pages;
+mod preferences;
 mod rendering;
 mod types;
 mod waker;
