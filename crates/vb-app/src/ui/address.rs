@@ -12,6 +12,7 @@ use vb_theme::{METRICS, Palette, TYPOGRAPHY};
 
 use super::badge::Badge;
 use super::icons::{self, ButtonSize, Icon};
+use super::popup_badge::PopupBadge;
 use super::style::{self, LINE_WIDTH, color};
 use super::zoom_badge::ZoomBadge;
 use super::{Action, TabInfo};
@@ -100,12 +101,19 @@ impl AddressField {
                     let blocked = state.map_or(0, |state| state.blocked);
                     let badge = Badge::new(ui, blocked, info.site.as_ref());
                     let zoom = ZoomBadge::new(ui, info.zoom);
+                    let popups = PopupBadge::new(ui, info.popups);
                     let spacing = ui.spacing().item_spacing.x;
                     let badges_width = badge.as_ref().map_or(0.0, |badge| badge.width() + spacing)
-                        + zoom.as_ref().map_or(0.0, |zoom| zoom.width() + spacing);
+                        + zoom.as_ref().map_or(0.0, |zoom| zoom.width() + spacing)
+                        + popups
+                            .as_ref()
+                            .map_or(0.0, |popups| popups.width() + spacing);
                     self.field(ui, id, loading, badges_width, strings, actions);
                     if let Some(zoom) = zoom {
                         zoom.show(ui, strings, actions);
+                    }
+                    if let Some(popups) = popups {
+                        popups.show(ui, strings, actions);
                     }
                     if let Some(badge) = badge {
                         badge.show(ui, strings, actions);

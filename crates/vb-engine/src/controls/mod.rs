@@ -7,14 +7,13 @@
 //! them until the app answers, the page withdraws them or the page closes.
 
 mod convert;
+mod pending;
 
-use std::cell::{Cell, RefCell};
+use std::fmt;
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
-
-use servo::{EmbedderControl, EmbedderControlId, RgbColor, SimpleDialog, WebViewId};
 
 pub use self::convert::PageCursor;
+pub(crate) use self::pending::Controls;
 use crate::PageId;
 
 /// Identifies one control a page asked to show.
@@ -77,6 +76,14 @@ pub enum ControlKind {
     },
     /// A `title` attribute under the pointer. Needs no answer.
     Tooltip(String),
+    /// A site asks for a username and password (HTTP authentication).
+    Credentials {
+        /// The host asking, as the address shows it. From the network:
+        /// untrusted, but only a host name.
+        host: String,
+        /// Whether a proxy asks, rather than the site.
+        proxy: bool,
+    },
 }
 
 impl ControlKind {
@@ -89,6 +96,7 @@ impl ControlKind {
             Self::Files(_) => "files",
             Self::Color { .. } => "color",
             Self::Tooltip(_) => "tooltip",
+            Self::Credentials { .. } => "credentials",
         }
     }
 }
@@ -193,7 +201,7 @@ pub struct FileRequest {
 
 /// The user's answer to a control. An answer that does not fit the control
 /// (a color for a dialog) dismisses it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub enum ControlAnswer {
     /// Closed without choosing: Cancel, Esc or a click elsewhere.
     Dismiss,
@@ -209,6 +217,29 @@ pub enum ControlAnswer {
     Files(Vec<PathBuf>),
     /// The color chosen.
     Color([u8; 3]),
+    /// A username and password for HTTP authentication. Never logged.
+    Credentials {
+        /// The username.
+        username: String,
+        /// The password.
+        password: String,
+    },
+}
+
+/// Debug output never shows credentials.
+impl fmt::Debug for ControlAnswer {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Dismiss => f.write_str("Dismiss"),
+            Self::Confirm => f.write_str("Confirm"),
+            Self::Prompt(text) => f.debug_tuple("Prompt").field(text).finish(),
+            Self::Select(ids) => f.debug_tuple("Select").field(ids).finish(),
+            Self::Menu(action) => f.debug_tuple("Menu").field(action).finish(),
+            Self::Files(paths) => f.debug_tuple("Files").field(paths).finish(),
+            Self::Color(color) => f.debug_tuple("Color").field(color).finish(),
+            Self::Credentials { .. } => f.write_str("Credentials { .. }"),
+        }
+    }
 }
 
 /// A control appearing or going away, for the app to follow.
@@ -220,171 +251,20 @@ pub enum ControlChange {
     Hidden(ControlId),
 }
 
-/// How soon after appearing a `<select>` list may be withdrawn for it to
-/// count as closed by the focus that followed the click (see
-/// [`Controls::take_select_reopen`]).
-const REOPEN_WITHIN: Duration = Duration::from_millis(300);
-
-/// A control waiting for the user, still holding Servo's object.
-struct Waiting {
-    id: ControlId,
-    page: WebViewId,
-    servo_id: EmbedderControlId,
-    control: EmbedderControl,
-    shown_at: Instant,
-}
-
-/// The controls pages asked for and the user has not answered yet.
-#[derive(Default)]
-pub(crate) struct Controls {
-    next_id: Cell<u64>,
-    waiting: RefCell<Vec<Waiting>>,
-    changes: RefCell<Vec<ControlChange>>,
-    /// A page whose `<select>` list closed as soon as it opened.
-    reopen: Cell<Option<WebViewId>>,
-}
-
-impl Controls {
-    /// Takes in a control a page asked for. Kinds the browser does not show
-    /// (input method requests) are dropped, which answers them by default.
-    pub(crate) fn show(&self, page: WebViewId, control: EmbedderControl) {
-        let Some(kind) = convert::kind(&control) else {
-            return;
-        };
-        tracing::debug!(control = kind.name(), "page asked for a control");
-        let id = ControlId(self.next_id.get());
-        self.next_id.set(id.0 + 1);
-        let servo_id = control.id();
-        self.waiting.borrow_mut().push(Waiting {
-            id,
-            page,
-            servo_id,
-            control,
-            shown_at: Instant::now(),
-        });
-        let page = PageId(page);
-        self.changes
-            .borrow_mut()
-            .push(ControlChange::Shown(PageControl { id, page, kind }));
-    }
-
-    /// The page withdrew a control (it lost focus, the page navigated...).
-    pub(crate) fn hide(&self, servo_id: EmbedderControlId) {
-        let position = self
-            .waiting
-            .borrow()
-            .iter()
-            .position(|waiting| waiting.servo_id == servo_id);
-        if let Some(position) = position {
-            let waiting = self.waiting.borrow_mut().remove(position);
-            let select = matches!(waiting.control, EmbedderControl::SelectElement(_));
-            if closed_by_focus(select, waiting.shown_at.elapsed()) {
-                self.reopen.set(Some(waiting.page));
-            }
-            self.changes
-                .borrow_mut()
-                .push(ControlChange::Hidden(waiting.id));
-        }
-    }
-
-    /// Drops every control of a closed page.
-    pub(crate) fn forget_page(&self, page: WebViewId) {
-        let mut gone = Vec::new();
-        self.waiting.borrow_mut().retain(|waiting| {
-            let keep = waiting.page != page;
-            if !keep {
-                gone.push(ControlChange::Hidden(waiting.id));
-            }
-            keep
-        });
-        self.changes.borrow_mut().extend(gone);
-    }
-
-    /// Sends the user's answer to the page. Unknown ids (already withdrawn)
-    /// are ignored.
-    pub(crate) fn answer(&self, id: ControlId, answer: ControlAnswer) {
-        let position = self
-            .waiting
-            .borrow()
-            .iter()
-            .position(|waiting| waiting.id == id);
-        let Some(position) = position else {
-            return;
-        };
-        let waiting = self.waiting.borrow_mut().remove(position);
-        respond(waiting.control, answer);
-    }
-
-    /// A page whose `<select>` list was withdrawn right after it opened, if
-    /// any since the last call.
-    ///
-    /// Servo 0.9.0 opens the list on `mousedown`, then focuses the element,
-    /// and its focus handler withdraws the list
-    /// (`HTMLSelectElement::handle_event`): the first click on a `<select>`
-    /// without focus shows nothing. Repeating the click once the element has
-    /// focus opens it for good.
-    pub(crate) fn take_select_reopen(&self) -> Option<WebViewId> {
-        self.reopen.take()
-    }
-
-    /// Controls shown or hidden since the last call.
-    pub(crate) fn take_changes(&self) -> Vec<ControlChange> {
-        std::mem::take(&mut *self.changes.borrow_mut())
-    }
-}
-
-/// Answers Servo's object. Answers that do not fit are dropped with it,
-/// which dismisses the control.
-fn respond(control: EmbedderControl, answer: ControlAnswer) {
-    match (control, answer) {
-        (EmbedderControl::SimpleDialog(dialog), ControlAnswer::Confirm) => dialog.confirm(),
-        (
-            EmbedderControl::SimpleDialog(SimpleDialog::Prompt(mut prompt)),
-            ControlAnswer::Prompt(text),
-        ) => {
-            prompt.set_current_value(&text);
-            prompt.confirm();
-        }
-        (EmbedderControl::SimpleDialog(dialog), _) => dialog.dismiss(),
-        (EmbedderControl::SelectElement(mut select), ControlAnswer::Select(ids)) => {
-            select.select(ids);
-            select.submit();
-        }
-        (EmbedderControl::ContextMenu(menu), ControlAnswer::Menu(action)) => {
-            menu.select(convert::servo_action(action));
-        }
-        (EmbedderControl::ContextMenu(menu), _) => menu.dismiss(),
-        (EmbedderControl::FilePicker(mut picker), ControlAnswer::Files(paths))
-            if !paths.is_empty() =>
-        {
-            picker.select(&paths);
-            picker.submit();
-        }
-        (EmbedderControl::FilePicker(picker), _) => picker.dismiss(),
-        (EmbedderControl::ColorPicker(mut picker), ControlAnswer::Color([red, green, blue])) => {
-            picker.select(Some(RgbColor { red, green, blue }));
-            picker.submit();
-        }
-        // Dropping Servo's object answers with "nothing chosen".
-        _ => {}
-    }
-}
-
-/// Whether a withdrawn control is a `<select>` list closed by Servo's focus
-/// handling, rather than by the page.
-fn closed_by_focus(select: bool, shown_for: Duration) -> bool {
-    select && shown_for < REOPEN_WITHIN
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn only_select_lists_withdrawn_at_once_are_reopened() {
-        let soon = Duration::from_millis(20);
-        assert!(closed_by_focus(true, soon));
-        assert!(!closed_by_focus(true, REOPEN_WITHIN));
-        assert!(!closed_by_focus(false, soon));
+    fn credentials_never_show_in_debug_output() {
+        let answer = ControlAnswer::Credentials {
+            username: "ana".to_owned(),
+            password: "segredo".to_owned(),
+        };
+        let shown = format!("{answer:?}");
+        assert!(
+            !shown.contains("ana") && !shown.contains("segredo"),
+            "{shown}"
+        );
     }
 }

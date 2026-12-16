@@ -34,6 +34,8 @@ pub(crate) enum Command {
     Zoom(ZoomStep),
     /// Turns the window's full screen on or off (F11).
     ToggleFullScreen,
+    /// Takes a page out of the full screen it asked for (Esc).
+    ExitPageFullScreen,
 }
 
 /// What decides whether some keys are shortcuts.
@@ -42,6 +44,8 @@ pub(crate) struct Context {
     /// The active page is loading and the keyboard is the page's: Esc
     /// stops the load instead of reaching the page.
     pub(crate) can_stop: bool,
+    /// A page is full screen: Esc takes it out.
+    pub(crate) page_full_screen: bool,
 }
 
 /// The command for a key press, if it is a browser shortcut.
@@ -119,6 +123,9 @@ fn plain_command(key: &Key, context: Context) -> Option<Command> {
     match key {
         Key::Named(NamedKey::F5) => Some(Command::Reload),
         Key::Named(NamedKey::F11) => Some(Command::ToggleFullScreen),
+        Key::Named(NamedKey::Escape) if context.page_full_screen => {
+            Some(Command::ExitPageFullScreen)
+        }
         Key::Named(NamedKey::Escape) if context.can_stop => Some(Command::Stop),
         _ => None,
     }
@@ -130,7 +137,10 @@ mod tests {
 
     const CTRL: ModifiersState = ModifiersState::CONTROL;
     const NONE: ModifiersState = ModifiersState::empty();
-    const IDLE: Context = Context { can_stop: false };
+    const IDLE: Context = Context {
+        can_stop: false,
+        page_full_screen: false,
+    };
 
     fn character(text: &str) -> Key {
         Key::Character(text.into())
@@ -224,9 +234,23 @@ mod tests {
     #[test]
     fn escape_stops_only_a_loading_page() {
         let escape = named(NamedKey::Escape);
-        let loading = Context { can_stop: true };
+        let loading = Context {
+            can_stop: true,
+            ..IDLE
+        };
         assert_eq!(command(&escape, NONE, loading), Some(Command::Stop));
         assert_eq!(command(&escape, NONE, IDLE), None);
+    }
+
+    #[test]
+    fn escape_leaves_a_full_screen_page_first() {
+        let escape = named(NamedKey::Escape);
+        let full = Context {
+            can_stop: true,
+            page_full_screen: true,
+        };
+        let exit = command(&escape, NONE, full);
+        assert_eq!(exit, Some(Command::ExitPageFullScreen));
     }
 
     #[test]

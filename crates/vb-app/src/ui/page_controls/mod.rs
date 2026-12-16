@@ -6,6 +6,7 @@
 //! open the page gets no input. Controls of background tabs wait for their
 //! tab to be shown again.
 
+mod credentials;
 mod draw;
 
 use egui::{CursorIcon, Pos2, Rect, Vec2};
@@ -49,6 +50,13 @@ enum State {
     Color([u8; 3]),
     /// Where the menu opened: the pointer when it was first drawn.
     Menu(Option<Pos2>),
+    /// What was typed in a username and password dialog; `focused` once
+    /// the username field got the keyboard.
+    Credentials {
+        username: String,
+        password: String,
+        focused: bool,
+    },
 }
 
 /// Where the page is drawn, for placing controls.
@@ -142,6 +150,11 @@ impl State {
             }
             ControlKind::Color { current, .. } => Self::Color(current.unwrap_or([0, 0, 0])),
             ControlKind::Menu { .. } => Self::Menu(None),
+            ControlKind::Credentials { .. } => Self::Credentials {
+                username: String::new(),
+                password: String::new(),
+                focused: false,
+            },
             _ => Self::Plain,
         }
     }

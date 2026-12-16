@@ -1,12 +1,13 @@
 //! Everything that exists while the browser window is open: engine, UI and tabs.
 
+use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Instant;
 
 use anyhow::Context as _;
 use vb_engine::{
-    ControlAnswer, Engine, EngineConfig, EngineWaker, ScaleFactor, SearchEngine, SurfaceSize,
-    WebAddress,
+    ControlAnswer, Engine, EngineConfig, EngineWaker, PageId, ScaleFactor, SearchEngine,
+    SurfaceSize, WebAddress,
 };
 use vb_storage::Blocking;
 use vb_theme::Scheme;
@@ -16,7 +17,9 @@ use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
 use winit::window::{Window, WindowId};
 
 mod control;
+mod frame;
 mod gestures;
+mod page_events;
 
 use crate::EngineWake;
 use crate::appearance;
@@ -34,7 +37,7 @@ use crate::shield::ShieldBlocker;
 use crate::shortcuts;
 use crate::site_exceptions::SiteExceptions;
 use crate::tabs::BrowserTabs;
-use crate::ui::{Chrome, Ui};
+use crate::ui::Ui;
 use crate::zoom::{SiteZooms, WheelZoom};
 
 /// Product name shown in the window title.
@@ -67,6 +70,10 @@ pub(crate) struct Running {
     site_zooms: SiteZooms,
     /// Ctrl+wheel scrolling not yet worth a zoom step.
     wheel_zoom: WheelZoom,
+    /// Pop-ups each page was not allowed to open since its address changed.
+    popups_blocked: HashMap<PageId, u32>,
+    /// The page in full screen, if any.
+    full_screen: Option<page_events::PageFullScreen>,
     /// The system's light or dark preference, when it states one.
     system_scheme: Option<Scheme>,
     /// The scheme the browser and its pages use now.
@@ -188,6 +195,8 @@ impl Running {
             files,
             site_zooms,
             wheel_zoom: WheelZoom::default(),
+            popups_blocked: HashMap::new(),
+            full_screen: None,
             system_scheme: None,
             scheme: Scheme::Light,
             shown_title: None,
@@ -322,60 +331,6 @@ impl Running {
             }
             _ => {}
         }
-    }
-
-    /// Applies page events, paints the active page, lays out the toolbar around
-    /// it and presents the window.
-    pub(crate) fn draw_frame(&mut self) -> anyhow::Result<()> {
-        self.apply_engine_events();
-        if self.exit_requested {
-            return Ok(());
-        }
-        self.apply_control_changes();
-        self.engine.paint_page()?;
-
-        let mut tabs = self.tabs.infos(&self.engine);
-        if let Some(active) = self.tabs.active()
-            && let Some(info) = tabs.iter_mut().find(|info| info.tab == active)
-        {
-            info.site = self.site_blocking(info.state.as_ref());
-            info.zoom = self.active_zoom();
-        }
-        let chrome = Chrome {
-            tabs: &tabs,
-            active: self.tabs.active(),
-            page: self.engine.active_page(),
-            cursor: self.engine.cursor(),
-            status: self.engine.status_text(),
-        };
-        let engine = &self.engine;
-        let frame = self.ui.run(&self.window, &chrome, |area| {
-            engine.resize_page(area.size);
-            engine.page_compositor()
-        });
-
-        self.input.set_page_top(frame.page_area.top);
-        let active_state = chrome
-            .active
-            .and_then(|active| tabs.iter().find(|tab| tab.tab == active))
-            .and_then(|tab| tab.state.as_ref());
-        self.update_title(active_state);
-        for action in frame.actions {
-            self.perform(action);
-        }
-        if !frame.answers.is_empty() {
-            for (id, answer) in frame.answers {
-                self.engine.answer_control(id, answer);
-            }
-            self.window.request_redraw();
-        }
-
-        let (ui, window) = (&mut self.ui, &self.window);
-        self.engine.present(|| ui.paint(window))?;
-        if self.ui.needs_repaint() {
-            self.window.request_redraw();
-        }
-        Ok(())
     }
 }
 

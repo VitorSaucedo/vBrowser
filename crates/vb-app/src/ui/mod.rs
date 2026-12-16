@@ -6,6 +6,7 @@ mod brand;
 mod icons;
 pub(crate) mod omnibox;
 mod page_controls;
+mod popup_badge;
 mod style;
 mod tab_strip;
 mod toolbar;
@@ -52,6 +53,9 @@ pub(crate) enum Action {
     Stop,
     /// Put the active page back at 100% zoom.
     ResetZoom,
+    /// Allow pop-ups on the active page's site until the browser closes,
+    /// or block them again.
+    SetPopupsAllowed(bool),
     NewTab,
     CloseTab(TabId),
     ActivateTab(TabId),
@@ -73,6 +77,16 @@ pub(crate) struct TabInfo {
     pub(crate) site: Option<SiteBlocking>,
     /// The page's zoom; only known for the active tab.
     pub(crate) zoom: Option<ZoomPercent>,
+    /// Pop-ups blocked on the page; only known for the active tab.
+    pub(crate) popups: Option<PopupNotice>,
+}
+
+/// Pop-ups on the active page: how many were blocked since it loaded, and
+/// whether its site may open them anyway.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct PopupNotice {
+    pub(crate) blocked: u32,
+    pub(crate) allowed: bool,
 }
 
 /// Whether ads and trackers are blocked on the site of the active page.
@@ -139,6 +153,8 @@ pub(crate) struct Ui {
     controls: PageControls,
     /// A control is open over the active page: the page gets no input.
     page_blocked: bool,
+    /// The page is full screen: the bar is not drawn.
+    bar_hidden: bool,
 }
 
 impl Ui {
@@ -155,6 +171,7 @@ impl Ui {
             toolbar: Toolbar::default(),
             strings,
             controls: PageControls::default(),
+            bar_hidden: false,
             page_blocked: false,
         }
     }
@@ -183,6 +200,11 @@ impl Ui {
     /// no input at all.
     pub(crate) fn page_blocked(&self) -> bool {
         self.page_blocked
+    }
+
+    /// Hides the bar while a page is full screen, or shows it again.
+    pub(crate) fn set_bar_hidden(&mut self, hidden: bool) {
+        self.bar_hidden = hidden;
     }
 
     /// Draws the UI with the light or dark palette.
@@ -228,6 +250,7 @@ impl Ui {
             strings,
             controls,
             page_blocked,
+            bar_hidden,
         } = self;
         let mut actions = Vec::new();
         let mut answers = Vec::new();
@@ -243,18 +266,20 @@ impl Ui {
             let frame = Frame::NONE
                 .fill(ui.visuals().panel_fill)
                 .inner_margin(Margin::symmetric(TOOLBAR_SIDE_MARGIN, 0));
-            let bar = Panel::top("toolbar")
-                .exact_size(METRICS.toolbar_height)
-                .frame(frame)
-                .show_inside(ui, |ui| toolbar.show(ui, chrome, strings, &mut actions));
-            // Hairline between the bar and the page.
-            let bar_rect = bar.response.rect;
-            let border = Stroke::new(
-                style::LINE_WIDTH,
-                style::color(style::palette(ui.ctx()).border),
-            );
-            ui.painter()
-                .hline(bar_rect.x_range(), bar_rect.bottom() - 0.5, border);
+            if !*bar_hidden {
+                let bar = Panel::top("toolbar")
+                    .exact_size(METRICS.toolbar_height)
+                    .frame(frame)
+                    .show_inside(ui, |ui| toolbar.show(ui, chrome, strings, &mut actions));
+                // Hairline between the bar and the page.
+                let bar_rect = bar.response.rect;
+                let border = Stroke::new(
+                    style::LINE_WIDTH,
+                    style::color(style::palette(ui.ctx()).border),
+                );
+                ui.painter()
+                    .hline(bar_rect.x_range(), bar_rect.bottom() - 0.5, border);
+            }
 
             let page_rect = ui.available_rect_before_wrap();
             let scale = ui.ctx().pixels_per_point();

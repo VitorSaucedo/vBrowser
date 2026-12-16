@@ -219,6 +219,7 @@ impl BrowserTabs {
                 state: self.state(engine, tab),
                 site: None,
                 zoom: None,
+                popups: None,
             })
             .collect()
     }

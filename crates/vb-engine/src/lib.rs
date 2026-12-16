@@ -14,6 +14,7 @@ mod input;
 mod internal;
 mod page;
 mod pages;
+mod popups;
 mod preferences;
 mod rendering;
 mod responses;

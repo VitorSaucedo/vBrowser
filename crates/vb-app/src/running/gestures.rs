@@ -56,7 +56,11 @@ impl Running {
     }
 
     /// Turns the window's full screen on or off. The browser bar stays.
-    pub(super) fn toggle_full_screen(&self) {
+    /// While a page is full screen, F11 takes it out instead.
+    pub(super) fn toggle_full_screen(&mut self) {
+        if self.leave_page_full_screen() {
+            return;
+        }
         let full = self.window.fullscreen().is_some();
         self.window
             .set_fullscreen((!full).then_some(Fullscreen::Borderless(None)));

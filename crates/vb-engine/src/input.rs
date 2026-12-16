@@ -128,6 +128,19 @@ impl EngineInput {
         )
     }
 
+    /// Whether this input gives the page HTML's "user activation", which
+    /// lets it open a pop-up: a pressed button or a pressed key other than
+    /// Esc. Scrolling and moving the pointer do not count.
+    pub(crate) fn is_activation(&self) -> bool {
+        match self {
+            Self::PointerButton { state, .. } => *state == ButtonState::Pressed,
+            Self::Key(key) => {
+                key.state == KeyState::Down && key.key != Key::Named(keyboard::NamedKey::Escape)
+            }
+            _ => false,
+        }
+    }
+
     /// Builds the equivalent Servo event.
     pub(crate) fn into_servo(self) -> InputEvent {
         match self {
@@ -321,5 +334,37 @@ mod tests {
         assert_eq!(event.event.code, Code::Enter);
         assert_eq!(event.event.modifiers, Modifiers::CONTROL);
         assert!(event.event.repeat);
+    }
+
+    fn key(state: KeyState, key: Key) -> EngineInput {
+        EngineInput::Key(KeyInput {
+            state,
+            key,
+            code: Code::Enter,
+            location: Location::Standard,
+            modifiers: Modifiers::empty(),
+            repeat: false,
+        })
+    }
+
+    #[test]
+    fn presses_activate_the_page_but_scrolling_does_not() {
+        let press = |state| EngineInput::PointerButton {
+            button: PointerButton::Primary,
+            state,
+            point: POINT,
+        };
+        assert!(press(ButtonState::Pressed).is_activation());
+        assert!(!press(ButtonState::Released).is_activation());
+        assert!(key(KeyState::Down, Key::Named(NamedKey::Enter)).is_activation());
+        assert!(!key(KeyState::Up, Key::Named(NamedKey::Enter)).is_activation());
+        assert!(!key(KeyState::Down, Key::Named(NamedKey::Escape)).is_activation());
+        let scroll = EngineInput::Scroll {
+            delta: ScrollDelta::Lines { x: 0.0, y: 1.0 },
+            point: POINT,
+            modifiers: Modifiers::empty(),
+        };
+        assert!(!scroll.is_activation());
+        assert!(!EngineInput::PointerMoved(POINT).is_activation());
     }
 }
