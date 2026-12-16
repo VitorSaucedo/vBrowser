@@ -20,7 +20,7 @@ function show(settings) {
   for (const radio of form.querySelectorAll('input[name="search"]')) {
     radio.checked = radio.value === settings.search;
   }
-  for (const name of ["blocking", "history"]) {
+  for (const name of ["blocking", "history", "filter_updates"]) {
     form.elements.namedItem(name).checked = settings[name] === "on";
   }
   form.elements.namedItem("suspend_after_minutes").value = settings.suspend_after_minutes;
@@ -93,6 +93,76 @@ function showSites(answer) {
   sites.replaceChildren(...items);
 }
 
+// Filter lists: the version of each in use, when it was last checked, and
+// a button to check now. While a check runs, the state is asked again every
+// second until it ends.
+const lists = document.getElementById("filter-lists");
+const source = document.getElementById("filter-source");
+const updateButton = document.getElementById("update-filters");
+const CHECK_INTERVAL_MS = 1000;
+
+function pad(number) {
+  return String(number).padStart(2, "0");
+}
+
+/** `16/12/2026 18:02` in local time. */
+function formatTime(milliseconds) {
+  const date = new Date(milliseconds);
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ` +
+    `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** One line of details about a list. */
+function listDetails(list) {
+  const text = lists.dataset;
+  const parts = [`${text.version} ${list.version}`];
+  parts.push(list.checked === null ? text.never : `${text.checked} ${formatTime(list.checked)}`);
+  const last = { updated: text.updated, unchanged: text.unchanged, failed: text.failed }[list.last];
+  if (last) {
+    parts.push(last);
+  }
+  return parts.join(" · ");
+}
+
+/** Shows the answer of the `filter_lists` API. */
+function showFilters(answer) {
+  lists.replaceChildren(...answer.lists.map((list) => {
+    const item = document.createElement("li");
+    const name = document.createElement("span");
+    name.textContent = list.title;
+    const details = document.createElement("span");
+    details.className = "details";
+    details.textContent = listDetails(list);
+    item.append(name, details);
+    return item;
+  }));
+  const unavailable = answer.state === "unavailable";
+  source.textContent = unavailable ? source.dataset.unavailable : source.dataset[answer.source];
+  const checking = answer.state === "checking";
+  updateButton.hidden = unavailable;
+  updateButton.disabled = checking;
+  updateButton.textContent = checking ? updateButton.dataset.checking : updateButton.dataset.idle;
+  if (checking) {
+    setTimeout(refreshFilters, CHECK_INTERVAL_MS);
+  }
+}
+
+async function refreshFilters() {
+  try {
+    showFilters(await call("filter_lists", "GET"));
+  } catch {
+    report("loadFailed");
+  }
+}
+
+updateButton.addEventListener("click", async () => {
+  try {
+    showFilters(await call("update_filters", "POST"));
+  } catch {
+    report("saveFailed");
+  }
+});
+
 // Enter in a number field would submit the form and reload the page.
 form.addEventListener("submit", (event) => event.preventDefault());
 
@@ -100,6 +170,7 @@ try {
   current = await call("settings", "GET");
   show(current);
   showSites(await call("site_exceptions", "GET"));
+  showFilters(await call("filter_lists", "GET"));
 } catch {
   report("loadFailed");
 }

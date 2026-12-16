@@ -25,6 +25,18 @@ const MIGRATIONS: &[&str] = &[
     CREATE INDEX visits_by_time ON visits (visited_at, id);",
     // 3: sites with blocking turned off (see `sites`).
     "CREATE TABLE site_exceptions (site TEXT PRIMARY KEY NOT NULL, added_at INTEGER NOT NULL) STRICT;",
+    // 4: filter lists downloaded into the profile (see `filter_lists`).
+    "CREATE TABLE filter_lists (
+        list TEXT PRIMARY KEY NOT NULL,
+        version INTEGER NOT NULL,
+        rules INTEGER NOT NULL,
+        sha256 TEXT NOT NULL,
+        etag TEXT,
+        last_modified TEXT,
+        expires_secs INTEGER NOT NULL,
+        downloaded_at INTEGER NOT NULL,
+        checked_at INTEGER NOT NULL
+    ) STRICT;",
 ];
 
 /// Why the database cannot be used.
@@ -211,7 +223,7 @@ mod tests {
             error,
             StorageError::NewerSchema {
                 found: 99,
-                known: 3
+                known: 4
             }
         ));
         let version: u32 = Connection::open(&path)

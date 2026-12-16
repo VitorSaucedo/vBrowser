@@ -5,6 +5,7 @@
 //! ```text
 //! <profile>/
 //! ├─ vbrowser.sqlite   the browser's own data: settings (see `Database`)
+//! ├─ filters/          downloaded filter lists and the engine built from them
 //! └─ web/              cookies, site storage and HSTS, written by the web engine
 //! ```
 
@@ -18,6 +19,8 @@ const UNIX_NAME: &str = "vbrowser";
 const DISPLAY_NAME: &str = "Vbrowser";
 /// Subdirectory for the web engine's own files.
 const WEB_DIR: &str = "web";
+/// Subdirectory for downloaded filter lists.
+const FILTERS_DIR: &str = "filters";
 
 /// Why a profile could not be used.
 #[derive(Debug, thiserror::Error)]
@@ -109,6 +112,7 @@ impl Profile {
         let profile = Self { dir };
         create_private_dir(&profile.dir)?;
         create_private_dir(&profile.web_dir())?;
+        create_private_dir(&profile.filters_dir())?;
         Ok(profile)
     }
 
@@ -126,6 +130,12 @@ impl Profile {
     /// storage (`localStorage`, IndexedDB) and HSTS.
     pub fn web_dir(&self) -> PathBuf {
         self.dir.join(WEB_DIR)
+    }
+
+    /// The directory for downloaded filter lists and the blocking engine
+    /// built from them.
+    pub fn filters_dir(&self) -> PathBuf {
+        self.dir.join(FILTERS_DIR)
     }
 }
 
@@ -232,6 +242,7 @@ mod tests {
         let profile = Profile::open(path.clone()).unwrap();
         assert_eq!(profile.dir(), path);
         assert!(profile.web_dir().is_dir());
+        assert!(profile.filters_dir().is_dir());
         // Opening again keeps working.
         assert_eq!(Profile::open(path).unwrap(), profile);
     }
@@ -242,7 +253,11 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         let scratch = Scratch::new();
         let profile = Profile::open(scratch.0.join("p")).unwrap();
-        for dir in [profile.dir().to_owned(), profile.web_dir()] {
+        for dir in [
+            profile.dir().to_owned(),
+            profile.web_dir(),
+            profile.filters_dir(),
+        ] {
             let mode = std::fs::metadata(&dir).unwrap().permissions().mode();
             assert_eq!(mode & 0o777, 0o700, "{}", dir.display());
         }

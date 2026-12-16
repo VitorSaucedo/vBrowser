@@ -52,6 +52,20 @@ settings_site_exceptions = Sites com bloqueio desligado
 settings_site_exceptions_empty = Nenhum site.
 settings_site_exceptions_hint = Para desligar o bloqueio num site, clique no escudo na barra de endereço.
 settings_site_exception_remove = Ligar bloqueio
+settings_filters = Listas de bloqueio
+settings_filter_updates = Atualizar as listas automaticamente
+settings_filter_updates_hint = A cada poucos dias, o Vbrowser busca novas versões das listas direto dos autores (easylist.to). É o único acesso que o navegador faz por conta própria, e nenhum dado seu é enviado.
+settings_filter_update_now = Atualizar agora
+settings_filter_checking = Verificando…
+settings_filter_version = versão
+settings_filter_checked = verificada em
+settings_filter_never = ainda não verificada
+settings_filter_updated = atualizada agora
+settings_filter_unchanged = já estava em dia
+settings_filter_failed = não foi possível atualizar; nova tentativa em uma hora
+settings_filter_bundled = Em uso: as listas que vieram com o navegador.
+settings_filter_downloaded = Em uso: as listas baixadas.
+settings_filter_unavailable = Perfil temporário: ficam em uso as listas que vieram com o navegador.
 
 # Página de histórico (vbrowser://history)
 history = Histórico

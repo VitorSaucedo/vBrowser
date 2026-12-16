@@ -2,6 +2,7 @@
 
 mod browser_api;
 mod cli;
+mod filters;
 mod fonts;
 mod history;
 mod i18n;
@@ -140,13 +141,14 @@ impl ApplicationHandler<EngineWake> for App {
         }
     }
 
-    /// Before sleeping, suspends idle tabs and wakes up again only when the
-    /// next tab becomes idle, so there is no polling timer.
+    /// Before sleeping, suspends idle tabs and starts due filter list
+    /// updates, and wakes up again only when the next of those is due, so
+    /// there is no polling timer.
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         let AppState::Running(running) = &mut self.state else {
             return;
         };
-        let control_flow = match running.suspend_idle_tabs() {
+        let control_flow = match running.run_timers() {
             Some(deadline) => ControlFlow::WaitUntil(deadline),
             None => ControlFlow::Wait,
         };
