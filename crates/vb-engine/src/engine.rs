@@ -2,6 +2,7 @@
 
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Instant;
 
 use euclid::Scale;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
@@ -199,6 +200,18 @@ impl Engine {
         self.pages.run_cosmetics();
     }
 
+    /// When the engine has timed work to do (looking again for ads a page
+    /// added late), if any: call [`Engine::run_timers`] then.
+    pub fn next_deadline(&self) -> Option<Instant> {
+        self.pages.next_cosmetic_deadline()
+    }
+
+    /// Starts the timed work that is due. Call when [`Engine::next_deadline`]
+    /// passes; calling it earlier does nothing.
+    pub fn run_timers(&self) {
+        self.pages.run_cosmetics();
+    }
+
     /// The GL function table the UI must use to draw into the same window.
     pub fn gl(&self) -> Arc<glow::Context> {
         self.surfaces.gl()
@@ -253,6 +266,9 @@ impl Engine {
     /// Delivers one input event to the active page.
     pub fn handle_input(&self, input: EngineInput) {
         if let Some(webview) = self.active_webview() {
+            if input.is_interaction() {
+                self.pages.on_interaction(&webview);
+            }
             webview.notify_input_event(input.into_servo());
         }
     }

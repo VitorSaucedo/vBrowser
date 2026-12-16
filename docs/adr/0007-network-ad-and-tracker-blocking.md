@@ -43,6 +43,9 @@ block in Servo's resource loading delegate, with the decision logic in
   filtering (element hiding) is added. Done in ADR 0009.
 - Ad frames loaded as documents are not blocked by `$subdocument` rules if
   Servo reports them as `document`; their scripts and images still are.
+  Tested in ADR 0017: Servo 0.9.0 reports frames as `iframe`, so
+  `$subdocument` rules apply; blocked frames get an empty document there,
+  since a cancelled frame load kept its page from finishing.
 - Memory (ARQ-06), measured with `scripts/compare-memory.sh` (8 sites,
   debug build, 3 runs each, engine built at compile time, 2026-12-15):
   - mostly ad-free sites (the script's default): settled PSS median 477 →

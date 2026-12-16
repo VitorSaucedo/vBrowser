@@ -60,7 +60,7 @@ runs a script in the top-level document and returns its value.
   generic complex rules apply when the body starts; class and id rules only
   once the page has loaded, so those ads may show briefly.
 - Not covered: elements added after the page finished loading (infinite
-  scroll, late ad slots), ads inside frames (only the top-level document is
+  scroll, late ad slots; covered since ADR 0017), ads inside frames (only the top-level document is
   scanned), scriptlet rules (`+js(...)`, which need uBlock Origin's resources,
   not bundled) and procedural rules (`:has-text()` and similar).
 - The page can see and remove the injected style element and the

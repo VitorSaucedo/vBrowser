@@ -3,6 +3,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::time::Instant;
 
 use euclid::Scale;
 use http::header::{CACHE_CONTROL, CONTENT_TYPE};
@@ -123,6 +124,7 @@ impl Pages {
     /// Forgets a web view; Servo closes it once the last handle is dropped.
     pub(crate) fn remove(&self, page: PageId) -> Option<WebView> {
         self.blocked.borrow_mut().remove(&page.0);
+        self.cosmetics.forget(page.0);
         self.views.borrow_mut().remove(&page.0)
     }
 
@@ -138,11 +140,22 @@ impl Pages {
         self.views.borrow().values().cloned().collect()
     }
 
-    /// Starts the element hiding steps queued by load status changes. Call
-    /// after each Servo event loop turn.
+    /// Starts the element hiding steps queued by load status changes, and
+    /// the rescans due now. Call after each Servo event loop turn and when
+    /// [`Pages::next_cosmetic_deadline`] passes.
     pub(crate) fn run_cosmetics(&self) {
         self.cosmetics
             .run(|id| self.views.borrow().get(&id).cloned());
+    }
+
+    /// When the next element hiding rescan is due, if any.
+    pub(crate) fn next_cosmetic_deadline(&self) -> Option<Instant> {
+        self.cosmetics.next_deadline()
+    }
+
+    /// The user interacted with `webview`: it may add content to hide.
+    pub(crate) fn on_interaction(&self, webview: &WebView) {
+        self.cosmetics.on_interaction(webview);
     }
 
     pub(crate) fn take_events(&self) -> Vec<EngineEvent> {
@@ -217,8 +230,14 @@ impl WebViewDelegate for Pages {
                 ?kind,
                 "blocked request"
             );
-            let response = WebResourceResponse::new(url.clone());
-            load.intercept(response).cancel();
+            let url = url.clone();
+            match Blocked::answer(kind) {
+                Blocked::EmptyDocument => {
+                    self.cosmetics.on_frame_blocked(&webview, &url);
+                    respond_empty_document(load, url);
+                }
+                Blocked::Cancel => load.intercept(WebResourceResponse::new(url)).cancel(),
+            }
             *self.blocked.borrow_mut().entry(webview.id()).or_default() += 1;
             (self.request_redraw)();
         }
@@ -267,6 +286,42 @@ impl WebViewDelegate for Pages {
     }
 }
 
+/// How a blocked request is answered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Blocked {
+    /// A network error, which the page handles like any failed load.
+    Cancel,
+    /// An empty HTML document. For frames: a cancelled frame load never
+    /// finishes in Servo 0.9.0, so the page holding it never fires `load`
+    /// nor reaches `LoadStatus::Complete` (and step 2 of element hiding
+    /// never runs).
+    EmptyDocument,
+}
+
+impl Blocked {
+    fn answer(kind: filter::ResourceKind) -> Self {
+        match kind {
+            filter::ResourceKind::Subdocument => Self::EmptyDocument,
+            _ => Self::Cancel,
+        }
+    }
+}
+
+/// Answers a blocked frame with an empty HTML document, never cached.
+fn respond_empty_document(load: WebResourceLoad, url: Url) {
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        CONTENT_TYPE,
+        HeaderValue::from_static("text/html; charset=utf-8"),
+    );
+    headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    let response = WebResourceResponse::new(url)
+        .status_code(StatusCode::OK)
+        .status_message(b"OK".to_vec())
+        .headers(headers);
+    load.intercept(response).finish();
+}
+
 /// Sends an API reply. Never cached: the state behind it changes.
 fn respond(load: WebResourceLoad, url: Url, reply: ApiReply) {
     let (status, body) = match reply {
@@ -288,4 +343,31 @@ fn respond(load: WebResourceLoad, url: Url, reply: ApiReply) {
     let mut intercepted = load.intercept(response);
     intercepted.send_body_data(body);
     intercepted.finish();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::filter::ResourceKind;
+
+    #[test]
+    fn blocked_frames_get_an_empty_document_so_their_page_finishes_loading() {
+        assert_eq!(
+            Blocked::answer(ResourceKind::Subdocument),
+            Blocked::EmptyDocument
+        );
+        for kind in [
+            ResourceKind::Script,
+            ResourceKind::Stylesheet,
+            ResourceKind::Image,
+            ResourceKind::Font,
+            ResourceKind::Media,
+            ResourceKind::Xhr,
+            ResourceKind::WebSocket,
+            ResourceKind::Ping,
+            ResourceKind::Other,
+        ] {
+            assert_eq!(Blocked::answer(kind), Blocked::Cancel, "{kind:?}");
+        }
+    }
 }
