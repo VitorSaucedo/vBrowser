@@ -32,6 +32,10 @@ pub(super) enum Icon {
     Search,
     /// A clock face: a page from the history.
     Clock,
+    /// An arrow pointing up: the previous match.
+    Up,
+    /// An arrow pointing down: the next match.
+    Down,
 }
 
 /// Paints `icon` centered on `center`, `size` logical pixels wide.
@@ -57,6 +61,8 @@ fn polylines(icon: Icon, center: Pos2, size: f32) -> Vec<Vec<Pos2>> {
         Icon::Star => vec![star()],
         Icon::Search => search(),
         Icon::Clock => clock(),
+        Icon::Up => turned(arrow(-1.0)),
+        Icon::Down => turned(arrow(1.0)),
     };
     design
         .into_iter()
@@ -128,6 +134,18 @@ fn arrow(direction: f32) -> Vec<Vec<Vec2>> {
     let shaft = vec![vec2(-6.0 * direction, 0.0), tip];
     let head = vec![vec2(1.0 * direction, -5.0), tip, vec2(1.0 * direction, 5.0)];
     vec![shaft, head]
+}
+
+/// `lines` turned a quarter, so a horizontal arrow points up or down.
+fn turned(lines: Vec<Vec<Vec2>>) -> Vec<Vec<Vec2>> {
+    lines
+        .into_iter()
+        .map(|line| {
+            line.into_iter()
+                .map(|point| vec2(point.y, point.x))
+                .collect()
+        })
+        .collect()
 }
 
 /// A plus sign.
@@ -310,7 +328,7 @@ pub(super) fn button(
 mod tests {
     use super::*;
 
-    const ALL: [Icon; 11] = [
+    const ALL: [Icon; 13] = [
         Icon::Back,
         Icon::Forward,
         Icon::Reload,
@@ -322,6 +340,8 @@ mod tests {
         Icon::Star,
         Icon::Search,
         Icon::Clock,
+        Icon::Up,
+        Icon::Down,
     ];
 
     #[test]
@@ -366,6 +386,13 @@ mod tests {
         for (small, large) in small.iter().zip(&large) {
             assert!((large.to_vec2() - small.to_vec2() * 2.0).length() < 1e-4);
         }
+    }
+
+    #[test]
+    fn up_and_down_point_the_right_way() {
+        let tip = |icon| polylines(icon, Pos2::ZERO, 16.0)[0][1];
+        assert!(tip(Icon::Up).y < 0.0, "screen y grows downwards");
+        assert!(tip(Icon::Down).y > 0.0);
     }
 
     #[test]

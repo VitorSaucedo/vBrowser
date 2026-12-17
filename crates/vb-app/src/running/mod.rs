@@ -17,6 +17,7 @@ use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
 use winit::window::{Window, WindowId};
 
 mod control;
+mod find;
 mod frame;
 mod gestures;
 mod page_events;
@@ -29,6 +30,7 @@ use crate::browser_api::BrowserApi;
 use crate::favicons::Favicons;
 use crate::file_picker::FilePicker;
 use crate::filters::{Filters, MakeWake};
+use crate::find::Finder;
 use crate::history::{self, History};
 use crate::i18n::Strings;
 use crate::input::InputTranslator;
@@ -69,6 +71,8 @@ pub(crate) struct Running {
     bookmarks: Bookmarks,
     /// What the address field suggests for the text being typed.
     suggestions: Suggestions,
+    /// The find bar.
+    finder: Finder<PageId>,
     /// Sites where the user turned blocking off.
     sites: SiteExceptions,
     /// Filter list updates.
@@ -209,6 +213,7 @@ impl Running {
             history,
             bookmarks,
             suggestions,
+            finder: Finder::default(),
             sites,
             filters,
             files,

@@ -46,8 +46,11 @@ impl Running {
                     if let Some(state) = self.engine.page_state(page) {
                         self.history.page_loaded(&state, history::now());
                     }
+                    let call = self.finder.page_loaded(page);
+                    self.run_find(call);
                 }
                 EngineEvent::AddressChanged(page) => {
+                    self.finder.address_changed(page);
                     self.apply_site_zoom(page);
                     self.popups_blocked.remove(&page);
                 }
@@ -65,6 +68,14 @@ impl Running {
                 }
                 EngineEvent::MediaPlayback { page, playing } => {
                     self.tabs.set_playing(page, playing);
+                }
+                EngineEvent::FindResult {
+                    page,
+                    request,
+                    matches,
+                } => {
+                    tracing::debug!(?request, ?matches, "find answer");
+                    self.finder.answer(page, request, matches);
                 }
             }
         }
@@ -118,6 +129,12 @@ impl Running {
             Command::OpenHistory => self.open_internal(pages::HISTORY),
             Command::OpenBookmarks => self.open_internal(pages::BOOKMARKS),
             Command::ToggleBookmark => self.toggle_bookmark(),
+            Command::Find => self.open_find(),
+            Command::FindNext | Command::FindPrevious if !self.finder.is_open() => {
+                self.open_find();
+            }
+            Command::FindNext => self.find_step(true),
+            Command::FindPrevious => self.find_step(false),
             Command::Reload => self.engine.reload(),
             Command::Stop => self.engine.stop(),
             Command::Back => self.engine.go_back(),
@@ -174,6 +191,15 @@ impl Running {
                 self.window.request_redraw();
             }
             Action::ToggleBookmark => self.toggle_bookmark(),
+            Action::FindTyped(query) => {
+                let call = self.finder.typed(&query);
+                self.run_find(call);
+            }
+            Action::FindStep(forward) => self.find_step(forward),
+            Action::CloseFind => {
+                let stop = self.finder.close();
+                self.stop_find(stop);
+            }
             Action::Back => self.engine.go_back(),
             Action::Forward => self.engine.go_forward(),
             Action::Reload => self.engine.reload(),

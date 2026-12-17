@@ -190,6 +190,12 @@ impl Pages {
         std::mem::take(&mut *self.events.borrow_mut())
     }
 
+    /// Queues `event` for [`crate::Engine::take_events`], from outside the
+    /// delegate (answers to scripts the engine ran).
+    pub(crate) fn report_event(&self, event: EngineEvent) {
+        self.report(event);
+    }
+
     fn report(&self, event: EngineEvent) {
         self.events.borrow_mut().push(event);
         (self.request_redraw)();

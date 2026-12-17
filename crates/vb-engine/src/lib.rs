@@ -11,8 +11,10 @@ mod engine;
 mod error;
 mod favicon;
 mod filter;
+mod find;
 mod input;
 mod internal;
+mod js;
 mod page;
 mod pages;
 mod popups;
@@ -34,6 +36,7 @@ pub use engine::Engine;
 pub use error::EngineError;
 pub use favicon::Favicon;
 pub use filter::{AllowAll, FilterDecision, RequestFilter, ResourceKind, ResourceRequest};
+pub use find::{FindMatches, FindRequest, FindTarget, MAX_MATCHES};
 pub use input::{
     ButtonState, EngineInput, KeyInput, PointerButton, ScrollDelta, ViewportPoint, keyboard,
 };

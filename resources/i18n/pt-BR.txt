@@ -159,3 +159,12 @@ bookmarks_action_failed = Não foi possível concluir a ação.
 suggest_open_address = Abrir endereço
 settings_suggestions = Sugerir páginas enquanto digito na barra de endereço
 settings_suggestions_hint = As sugestões vêm só dos seus favoritos e do histórico, guardados neste computador. Nada do que você digita é enviado antes de você abrir.
+
+# Buscar na página (Ctrl+F); a contagem fica "3 de 12"
+find_hint = Buscar na página
+find_of = de
+find_none = Nada encontrado
+find_failed = Não dá para buscar aqui
+find_previous = Anterior (Shift+Enter)
+find_next = Próxima (Enter)
+find_close = Fechar (Esc)

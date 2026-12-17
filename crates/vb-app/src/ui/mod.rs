@@ -3,6 +3,7 @@
 mod address;
 mod badge;
 mod brand;
+mod find_bar;
 mod icons;
 pub(crate) mod omnibox;
 mod page_controls;
@@ -31,8 +32,10 @@ use winit::event::WindowEvent;
 use winit::event_loop::ActiveEventLoop;
 use winit::window::Window;
 
+use self::find_bar::FindField;
 use self::page_controls::{PageControls, PageView};
 use self::toolbar::Toolbar;
+use crate::find::FindStatus;
 use crate::i18n::Strings;
 use crate::suggestions::Suggestion;
 
@@ -52,6 +55,12 @@ pub(crate) enum Action {
     AddressTyped(String),
     /// Bookmark the active page, or remove its bookmark.
     ToggleBookmark,
+    /// The find bar's text changed.
+    FindTyped(String),
+    /// Go to the next match (`true`) or the previous one.
+    FindStep(bool),
+    /// Close the find bar.
+    CloseFind,
     Back,
     Forward,
     Reload,
@@ -144,6 +153,8 @@ pub(crate) struct Chrome<'a> {
     pub(crate) status: Option<String>,
     /// What the address field suggests for the text being typed.
     pub(crate) suggestions: SuggestionList<'a>,
+    /// The find bar's status, while it is open.
+    pub(crate) find: Option<FindStatus>,
 }
 
 /// Suggestions for the address field, and the text they were found for:
@@ -185,6 +196,7 @@ pub(crate) struct UiFrame {
 pub(crate) struct Ui {
     egui: EguiGlow,
     toolbar: Toolbar,
+    find: FindField,
     strings: Strings,
     controls: PageControls,
     /// A control is open over the active page: the page gets no input.
@@ -205,6 +217,7 @@ impl Ui {
         Self {
             egui,
             toolbar: Toolbar::default(),
+            find: FindField::default(),
             strings,
             controls: PageControls::default(),
             bar_hidden: false,
@@ -224,6 +237,11 @@ impl Ui {
     /// Focuses the address field on the next frame (Ctrl+L, new tab).
     pub(crate) fn focus_address(&mut self) {
         self.toolbar.focus_address();
+    }
+
+    /// Focuses the find bar's field and selects its text on the next frame.
+    pub(crate) fn focus_find(&mut self) {
+        self.find.request_focus();
     }
 
     /// Whether a UI widget (the address field, a page dialog) has keyboard
@@ -288,6 +306,7 @@ impl Ui {
         let Self {
             egui,
             toolbar,
+            find,
             strings,
             controls,
             page_blocked,
@@ -337,6 +356,11 @@ impl Ui {
                 pixels_per_point: scale,
                 page: chrome.page,
             };
+            if let Some(status) = chrome.find
+                && !*bar_hidden
+            {
+                find.show(ui.ctx(), page_rect, status, strings, &mut actions);
+            }
             answers = controls.show(ui.ctx(), view, strings);
             *page_blocked = controls.blocks(chrome.page);
             if !*page_blocked {

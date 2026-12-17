@@ -5,8 +5,8 @@ use std::fmt;
 use servo::{LoadStatus, WebView, WebViewId};
 use url::Url;
 
-use crate::WebAddress;
 use crate::popups::Opening;
+use crate::{FindMatches, FindRequest, WebAddress};
 
 /// Identifies one open page (one tab's web view). Cheap to copy and compare.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -47,6 +47,15 @@ pub enum EngineEvent {
     /// A page tried to open a pop-up without the user clicking or typing in
     /// it, and it was blocked.
     PopupBlocked(PageId),
+    /// The answer to [`crate::Engine::find`].
+    FindResult {
+        /// The page searched.
+        page: PageId,
+        /// The request this answers.
+        request: FindRequest,
+        /// How the search went; `None` when the page could not be searched.
+        matches: Option<FindMatches>,
+    },
     /// A page entered or left full screen (a video, a game). The app makes
     /// the window full screen and hides its bar, or undoes that.
     FullScreen {
