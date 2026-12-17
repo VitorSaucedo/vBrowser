@@ -7,6 +7,7 @@ mod cli;
 mod favicons;
 mod file_picker;
 mod filters;
+mod find;
 mod fonts;
 mod history;
 mod i18n;

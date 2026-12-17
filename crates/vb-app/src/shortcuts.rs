@@ -20,6 +20,12 @@ pub(crate) enum Command {
     OpenBookmarks,
     /// Bookmarks the page, or removes its bookmark (Ctrl+D).
     ToggleBookmark,
+    /// Opens the find bar, or focuses it (Ctrl+F).
+    Find,
+    /// Goes to the next match, opening the find bar if needed (F3).
+    FindNext,
+    /// Goes to the previous match (Shift+F3).
+    FindPrevious,
     /// Reloads the page (F5, Ctrl+R).
     Reload,
     /// Stops loading the page (Esc, only while it loads).
@@ -67,7 +73,7 @@ pub(crate) fn command(key: &Key, modifiers: ModifiersState, context: Context) ->
     match (ctrl, alt) {
         (true, false) => ctrl_command(key, shift),
         (false, true) if !shift => alt_command(key),
-        (false, false) => plain_command(key, context),
+        (false, false) => plain_command(key, shift, context),
         _ => None,
     }
 }
@@ -106,6 +112,7 @@ fn ctrl_character(text: &str, shift: bool) -> Option<Command> {
         "," => Some(Command::OpenSettings),
         "h" => Some(Command::OpenHistory),
         "d" => Some(Command::ToggleBookmark),
+        "f" => Some(Command::Find),
         "r" => Some(Command::Reload),
         "0" => Some(Command::Zoom(ZoomStep::Reset)),
         "9" => Some(Command::GoToLastTab),
@@ -124,9 +131,11 @@ fn alt_command(key: &Key) -> Option<Command> {
     }
 }
 
-/// Keys without Ctrl or Alt (Shift allowed for Shift+F5).
-fn plain_command(key: &Key, context: Context) -> Option<Command> {
+/// Keys without Ctrl or Alt (Shift allowed for Shift+F5 and Shift+F3).
+fn plain_command(key: &Key, shift: bool, context: Context) -> Option<Command> {
     match key {
+        Key::Named(NamedKey::F3) if shift => Some(Command::FindPrevious),
+        Key::Named(NamedKey::F3) => Some(Command::FindNext),
         Key::Named(NamedKey::F5) => Some(Command::Reload),
         Key::Named(NamedKey::F11) => Some(Command::ToggleFullScreen),
         Key::Named(NamedKey::Escape) if context.page_full_screen => {
@@ -168,6 +177,7 @@ mod tests {
         assert_eq!(ctrl(","), Some(Command::OpenSettings));
         assert_eq!(ctrl("h"), Some(Command::OpenHistory));
         assert_eq!(ctrl("d"), Some(Command::ToggleBookmark));
+        assert_eq!(ctrl("f"), Some(Command::Find));
         assert_eq!(ctrl("r"), Some(Command::Reload));
         // Caps Lock reports upper case.
         assert_eq!(ctrl("T"), Some(Command::NewTab));
@@ -223,6 +233,10 @@ mod tests {
             command(&f5, ModifiersState::SHIFT, IDLE),
             Some(Command::Reload)
         );
+        let f3 = command(&named(NamedKey::F3), NONE, IDLE);
+        assert_eq!(f3, Some(Command::FindNext));
+        let shift_f3 = command(&named(NamedKey::F3), ModifiersState::SHIFT, IDLE);
+        assert_eq!(shift_f3, Some(Command::FindPrevious));
         let f11 = command(&named(NamedKey::F11), NONE, IDLE);
         assert_eq!(f11, Some(Command::ToggleFullScreen));
     }

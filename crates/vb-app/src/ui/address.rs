@@ -265,7 +265,7 @@ fn star(ui: &mut egui::Ui, bookmarked: bool, strings: &Strings, actions: &mut Ve
 }
 
 /// Selects the whole field so typing replaces the current address.
-fn select_all(ctx: &egui::Context, id: Id, text: &str) {
+pub(super) fn select_all(ctx: &egui::Context, id: Id, text: &str) {
     if let Some(mut state) = TextEditState::load(ctx, id) {
         let end = CCursor::new(text.chars().count());
         state

@@ -14,6 +14,7 @@ impl Running {
         }
         self.apply_control_changes();
         self.keep_full_screen_on_active_page();
+        self.keep_find_on_active_page();
         self.engine.paint_page()?;
 
         let mut tabs = self.tabs.infos(&self.engine);
@@ -44,6 +45,7 @@ impl Running {
                 found: self.suggestions.found(),
                 search: self.search,
             },
+            find: self.finder.is_open().then(|| self.finder.status()),
         };
         let engine = &self.engine;
         let frame = self.ui.run(&self.window, &chrome, |area| {

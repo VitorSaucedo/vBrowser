@@ -10,6 +10,7 @@ use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use servo::{Servo, ServoBuilder, WebView, WebViewBuilder, WebViewDelegate};
 use url::Url;
 
+mod find;
 mod navigation;
 mod page_settings;
 

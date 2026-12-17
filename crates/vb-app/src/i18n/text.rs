@@ -134,10 +134,17 @@ pub(crate) enum Text {
     BookmarksDelete,
     BookmarksLoadFailed,
     BookmarksActionFailed,
+    FindHint,
+    FindOf,
+    FindNone,
+    FindFailed,
+    FindPrevious,
+    FindNext,
+    FindClose,
 }
 
 impl Text {
-    pub(super) const ALL: [Self; 130] = [
+    pub(super) const ALL: [Self; 137] = [
         Self::Back,
         Self::Forward,
         Self::Reload,
@@ -268,6 +275,13 @@ impl Text {
         Self::BookmarksDelete,
         Self::BookmarksLoadFailed,
         Self::BookmarksActionFailed,
+        Self::FindHint,
+        Self::FindOf,
+        Self::FindNone,
+        Self::FindFailed,
+        Self::FindPrevious,
+        Self::FindNext,
+        Self::FindClose,
     ];
 
     pub(super) fn key(self) -> &'static str {
@@ -402,6 +416,13 @@ impl Text {
             Self::BookmarksDelete => "bookmarks_delete",
             Self::BookmarksLoadFailed => "bookmarks_load_failed",
             Self::BookmarksActionFailed => "bookmarks_action_failed",
+            Self::FindHint => "find_hint",
+            Self::FindOf => "find_of",
+            Self::FindNone => "find_none",
+            Self::FindFailed => "find_failed",
+            Self::FindPrevious => "find_previous",
+            Self::FindNext => "find_next",
+            Self::FindClose => "find_close",
         }
     }
 
