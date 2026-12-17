@@ -107,3 +107,58 @@
   outline: 2px solid var(--vb-accent);
   outline-offset: 2px;
 }
+
+.shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 560px;
+  margin-top: 32px;
+}
+
+.shortcuts[hidden] {
+  display: none;
+}
+
+.shortcut {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 104px;
+  padding: 12px 4px;
+  border-radius: 12px;
+  color: var(--vb-text);
+  text-decoration: none;
+}
+
+.shortcut:hover {
+  background: var(--vb-chip);
+}
+
+.shortcut:focus {
+  outline: 2px solid var(--vb-accent);
+  outline-offset: 2px;
+}
+
+.shortcut .initial {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--vb-surface);
+  border: 1px solid var(--vb-border);
+  font-family: var(--vb-font-display);
+  font-size: 18px;
+  line-height: 44px;
+  text-align: center;
+}
+
+.shortcut .name {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 14px;
+}

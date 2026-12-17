@@ -236,6 +236,7 @@ impl BrowserTabs {
                 zoom: None,
                 popups: None,
                 favicon: None,
+                bookmarked: None,
                 playing: self.activity.is_playing(tab),
             })
             .collect()

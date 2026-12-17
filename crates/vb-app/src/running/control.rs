@@ -116,6 +116,8 @@ impl Running {
             Command::FocusAddress => self.ui.focus_address(),
             Command::OpenSettings => self.open_internal(pages::SETTINGS),
             Command::OpenHistory => self.open_internal(pages::HISTORY),
+            Command::OpenBookmarks => self.open_internal(pages::BOOKMARKS),
+            Command::ToggleBookmark => self.toggle_bookmark(),
             Command::Reload => self.engine.reload(),
             Command::Stop => self.engine.stop(),
             Command::Back => self.engine.go_back(),
@@ -167,6 +169,11 @@ impl Running {
                     self.engine.load(address);
                 }
             }
+            Action::AddressTyped(text) => {
+                self.suggestions.update(&text, history::now());
+                self.window.request_redraw();
+            }
+            Action::ToggleBookmark => self.toggle_bookmark(),
             Action::Back => self.engine.go_back(),
             Action::Forward => self.engine.go_forward(),
             Action::Reload => self.engine.reload(),
@@ -190,6 +197,22 @@ impl Running {
             | Action::CloseOtherTabs(_)
             | Action::CloseTabsToRight(_)
             | Action::ReopenClosedTab => {}
+        }
+    }
+
+    /// Bookmarks the active page, or removes its bookmark.
+    fn toggle_bookmark(&mut self) {
+        let Some(state) = self
+            .engine
+            .active_page()
+            .and_then(|page| self.engine.page_state(page))
+        else {
+            return;
+        };
+        if let Some(url) = state.url.as_deref() {
+            self.bookmarks
+                .toggle(url, state.title.as_deref(), history::now());
+            self.window.request_redraw();
         }
     }
 

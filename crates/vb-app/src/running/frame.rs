@@ -2,7 +2,7 @@
 //! around it and the window presented.
 
 use super::Running;
-use crate::ui::Chrome;
+use crate::ui::{Chrome, SuggestionList};
 
 impl Running {
     /// Applies page events, paints the active page, lays out the toolbar around
@@ -27,6 +27,11 @@ impl Running {
             info.site = self.site_blocking(info.state.as_ref());
             info.zoom = self.active_zoom();
             info.popups = self.popup_notice();
+            info.bookmarked = info
+                .state
+                .as_ref()
+                .and_then(|state| state.url.as_deref())
+                .and_then(|url| self.bookmarks.is_bookmarked(url));
         }
         let chrome = Chrome {
             tabs: &tabs,
@@ -34,6 +39,11 @@ impl Running {
             page: self.engine.active_page(),
             cursor: self.engine.cursor(),
             status: self.engine.status_text(),
+            suggestions: SuggestionList {
+                text: self.suggestions.text(),
+                found: self.suggestions.found(),
+                search: self.search,
+            },
         };
         let engine = &self.engine;
         let frame = self.ui.run(&self.window, &chrome, |area| {

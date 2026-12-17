@@ -1,10 +1,11 @@
-//! The active tab: an address field in a pill, with a load spinner and a close button.
+//! The active tab: an address field in a pill, with a bookmark star, a load
+//! spinner and a close button, and suggestions below it while typing.
 
 use egui::text::{CCursor, CCursorRange, LayoutJob, TextFormat};
 use egui::text_edit::TextEditState;
 use egui::{
-    Align, CornerRadius, FontId, Frame, Id, Key, Layout, Margin, Response, Spinner, Stroke,
-    TextBuffer, TextEdit,
+    Align, CornerRadius, FontId, Frame, Id, Key, Layout, Margin, Modifiers, Response, Sense,
+    Spinner, Stroke, TextBuffer, TextEdit, vec2,
 };
 use vb_engine::LoadState;
 use vb_tabs::TabId;
@@ -14,13 +15,17 @@ use super::badge::Badge;
 use super::icons::{self, ButtonSize, Icon};
 use super::popup_badge::PopupBadge;
 use super::style::{self, LINE_WIDTH, color};
+use super::suggestion_menu::{self, Row};
 use super::zoom_badge::ZoomBadge;
-use super::{Action, TabInfo};
+use super::{Action, SuggestionList, TabInfo};
 use crate::i18n::{Strings, Text};
 use crate::pages;
 
 /// Space between the close button and the pill's right edge.
 const END_PADDING: i8 = 4;
+
+/// The address field's egui id.
+const FIELD_ID: &str = "address_field";
 
 /// Diameter of the load spinner inside the pill.
 const SPINNER_SIZE: f32 = 14.0;
@@ -36,6 +41,8 @@ pub(super) struct AddressField {
     tab: Option<TabId>,
     /// Focus the field on the next frame (Ctrl+L, new tab).
     focus_requested: bool,
+    /// The suggestion row the arrow keys chose.
+    selected: Row,
 }
 
 impl AddressField {
@@ -55,6 +62,7 @@ impl AddressField {
         ui: &mut egui::Ui,
         width: f32,
         info: &TabInfo,
+        suggestions: &SuggestionList<'_>,
         strings: &Strings,
         actions: &mut Vec<Action>,
     ) -> Response {
@@ -73,8 +81,14 @@ impl AddressField {
         }
         let loading = state.is_some_and(|state| state.load == LoadState::Loading);
 
-        let id = Id::new("address_field");
+        let id = Id::new(FIELD_ID);
         let focused = ui.memory(|memory| memory.has_focus(id));
+        // Suggestions show only for the text they were found for.
+        let menu = (focused
+            && self.editing
+            && suggestions.text == self.text
+            && !self.text.trim().is_empty())
+        .then_some(suggestions);
         let palette = style::palette(ui.ctx());
         let outline = if focused {
             palette.accent
@@ -103,12 +117,21 @@ impl AddressField {
                     let zoom = ZoomBadge::new(ui, info.zoom);
                     let popups = PopupBadge::new(ui, info.popups);
                     let spacing = ui.spacing().item_spacing.x;
-                    let badges_width = badge.as_ref().map_or(0.0, |badge| badge.width() + spacing)
+                    let star_width = info
+                        .bookmarked
+                        .map_or(0.0, |_| ButtonSize::SMALL.side + spacing);
+                    let badges_width = star_width
+                        + badge.as_ref().map_or(0.0, |badge| badge.width() + spacing)
                         + zoom.as_ref().map_or(0.0, |zoom| zoom.width() + spacing)
                         + popups
                             .as_ref()
                             .map_or(0.0, |popups| popups.width() + spacing);
-                    self.field(ui, id, loading, badges_width, strings, actions);
+                    let spinner = if loading { SPINNER_SIZE + spacing } else { 0.0 };
+                    let trailing = ButtonSize::SMALL.side + spacing + spinner + badges_width;
+                    self.field(ui, id, trailing, menu, strings, actions);
+                    if let Some(bookmarked) = info.bookmarked {
+                        star(ui, bookmarked, strings, actions);
+                    }
                     if let Some(zoom) = zoom {
                         zoom.show(ui, strings, actions);
                     }
@@ -136,21 +159,45 @@ impl AddressField {
         if switched {
             response.scroll_to_me(None);
         }
+        if let Some(list) = menu {
+            let pressed = suggestion_menu::show(
+                ui.ctx(),
+                response.rect,
+                &self.text,
+                list,
+                self.selected,
+                strings,
+            );
+            if let Some(row) = pressed {
+                actions.push(Action::Go(suggestion_menu::target(&self.text, list, row)));
+                self.editing = false;
+                self.selected = 0;
+                ui.memory_mut(|memory| memory.surrender_focus(id));
+            }
+        }
         response
     }
 
+    /// The text field, leaving `trailing` pixels for what follows it.
     fn field(
         &mut self,
         ui: &mut egui::Ui,
         id: Id,
-        loading: bool,
-        badge_width: f32,
+        trailing: f32,
+        menu: Option<&SuggestionList<'_>>,
         strings: &Strings,
         actions: &mut Vec<Action>,
     ) {
-        let spacing = ui.spacing().item_spacing.x;
-        let spinner = if loading { SPINNER_SIZE + spacing } else { 0.0 };
-        let trailing = ButtonSize::SMALL.side + spacing + spinner + badge_width;
+        if let Some(list) = menu {
+            let rows = list.found.len() + 1;
+            let mut moved = |key, down| {
+                if ui.input_mut(|input| input.consume_key(Modifiers::NONE, key)) {
+                    self.selected = suggestion_menu::step(self.selected, rows, down);
+                }
+            };
+            moved(Key::ArrowDown, true);
+            moved(Key::ArrowUp, false);
+        }
         let mut layouter =
             |ui: &egui::Ui, text: &dyn TextBuffer, _wrap_width: f32| one_line(ui, text.as_str());
         let field = ui.add(
@@ -171,14 +218,49 @@ impl AddressField {
         }
         if field.changed() {
             self.editing = true;
+            self.selected = 0;
+            actions.push(Action::AddressTyped(self.text.clone()));
         }
         if field.lost_focus() {
             if ui.input(|input| input.key_pressed(Key::Enter)) {
-                actions.push(Action::Go(self.text.clone()));
+                let target = match menu {
+                    Some(list) => suggestion_menu::target(&self.text, list, self.selected),
+                    None => self.text.clone(),
+                };
+                actions.push(Action::Go(target));
             }
             // Escape, Enter or clicking away all go back to following the page URL.
             self.editing = false;
+            self.selected = 0;
         }
+    }
+}
+
+/// The star that bookmarks the page, filled when it is a bookmark.
+fn star(ui: &mut egui::Ui, bookmarked: bool, strings: &Strings, actions: &mut Vec<Action>) {
+    let size = ButtonSize::SMALL;
+    let (rect, response) = ui.allocate_exact_size(vec2(size.side, size.side), Sense::click());
+    let palette = style::palette(ui.ctx());
+    let painter = ui.painter();
+    let center = rect.center();
+    if response.hovered() {
+        painter.circle_filled(center, size.side / 2.0, color(palette.chip));
+    }
+    let ink = if bookmarked {
+        icons::fill_star(painter, center, size.icon, color(palette.accent));
+        color(palette.accent_strong)
+    } else {
+        color(palette.text_muted)
+    };
+    let stroke = Stroke::new(METRICS.icon_stroke, ink);
+    icons::paint(painter, Icon::Star, center, size.icon, stroke);
+    let label = if bookmarked {
+        Text::BookmarkRemove
+    } else {
+        Text::BookmarkAdd
+    };
+    if response.on_hover_text(strings.get(label)).clicked() {
+        actions.push(Action::ToggleBookmark);
     }
 }
 

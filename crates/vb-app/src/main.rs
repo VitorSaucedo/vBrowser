@@ -1,6 +1,7 @@
 //! Vbrowser desktop binary: window, event loop and native UI.
 
 mod appearance;
+mod bookmarks;
 mod browser_api;
 mod cli;
 mod favicons;
@@ -21,6 +22,7 @@ mod settings_api;
 mod shield;
 mod shortcuts;
 mod site_exceptions;
+mod suggestions;
 mod tabs;
 mod ui;
 mod zoom;

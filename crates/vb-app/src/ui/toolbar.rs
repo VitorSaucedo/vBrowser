@@ -111,7 +111,14 @@ impl Toolbar {
                     for tab in chrome.tabs {
                         let left = ui.cursor().left();
                         if Some(tab.tab) == chrome.active {
-                            self.address.show(ui, widths.active, tab, strings, actions);
+                            self.address.show(
+                                ui,
+                                widths.active,
+                                tab,
+                                &chrome.suggestions,
+                                strings,
+                                actions,
+                            );
                         } else {
                             let chip = tab_strip::chip(ui, widths.chip, tab, strings, actions);
                             if chip.dragged() || chip.drag_stopped() {

@@ -20,6 +20,12 @@ pub(crate) fn resolve(input: &str, search: SearchEngine) -> Option<WebAddress> {
     Some(search.search(input))
 }
 
+/// Whether [`resolve`] opens `input` as an address rather than searching it.
+pub(crate) fn is_address(input: &str) -> bool {
+    let input = input.trim();
+    WebAddress::parse(input).is_ok() || as_host(input).is_some()
+}
+
 /// Accepts `example.com/path` or `localhost:8080`; local hosts use plain http.
 fn as_host(input: &str) -> Option<WebAddress> {
     if input.contains(char::is_whitespace) {
@@ -104,6 +110,21 @@ mod tests {
                 SearchEngine::Google.search(query),
                 "{query}"
             );
+        }
+    }
+
+    #[test]
+    fn addresses_are_told_from_searches() {
+        for address in [
+            "servo.org",
+            " https://a.example/x ",
+            "localhost:8080",
+            "vbrowser://settings",
+        ] {
+            assert!(is_address(address), "{address}");
+        }
+        for search in ["rust lang", "ação", "file:///etc/passwd", ""] {
+            assert!(!is_address(search), "{search}");
         }
     }
 
