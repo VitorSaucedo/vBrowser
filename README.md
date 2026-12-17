@@ -193,7 +193,10 @@ Servo inteiro é compilado junto. As seguintes são rápidas.
 
 ## Licença
 
-Ainda a definir. A escolha faz parte da preparação da versão 0.1.0.
+O Vbrowser é software livre, distribuído sob a [Mozilla Public License 2.0](LICENSE), a
+mesma do Servo. Você pode usar, estudar, modificar e redistribuir o código. Quem distribuir
+versões modificadas dos arquivos do Vbrowser precisa manter esses arquivos abertos, sob a
+mesma licença.
 
 O Vbrowser inclui material de terceiros, cada um com sua própria licença:
 
