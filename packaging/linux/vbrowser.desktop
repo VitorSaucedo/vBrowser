@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Vbrowser
+GenericName=Web Browser
+GenericName[pt_BR]=Navegador web
+Comment=A light, private web browser built on Servo
+Comment[pt_BR]=Navegador leve e privado, construído sobre o Servo
+Keywords=browser;web;internet;navegador;
+Exec=vbrowser %U
+Icon=vbrowser
+Terminal=false
+StartupNotify=true
+StartupWMClass=vbrowser
+Categories=Network;WebBrowser;
+MimeType=x-scheme-handler/http;x-scheme-handler/https;

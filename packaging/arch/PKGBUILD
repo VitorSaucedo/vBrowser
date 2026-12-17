@@ -1,0 +1,59 @@
+# Maintainer: Vitor Saucedo
+#
+# Builds Vbrowser from the release tag. To build another checkout instead,
+# for example before tagging:
+#   VB_REPOSITORY=/path/to/vBrowser VB_REF=branch=main makepkg
+# VB_TARGET_DIR reuses an existing Cargo target directory, so Servo is not
+# compiled again from scratch.
+
+pkgname=vbrowser
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='A light, private web browser built on Servo'
+arch=('x86_64')
+url='https://github.com/VitorSaucedo/vBrowser'
+license=('MPL-2.0')
+depends=(
+  'fontconfig'
+  'gcc-libs'
+  'glibc'
+  'hicolor-icon-theme'
+  'libglvnd'
+  'libx11'
+  'libxcursor'
+  'libxi'
+  'libxkbcommon'
+  'libxkbcommon-x11'
+  'libxrandr'
+  'wayland'
+  'zlib'
+)
+makedepends=('git' 'pkgconf' 'python' 'rustup')
+options=('!lto' '!debug')
+source=("$pkgname::git+${VB_REPOSITORY:-$url.git}#${VB_REF:-tag=v$pkgver}")
+sha256sums=('SKIP')
+
+_target_dir() {
+  echo "${VB_TARGET_DIR:-$srcdir/$pkgname/target}"
+}
+
+prepare() {
+  cd "$pkgname"
+  # rust-toolchain.toml pins the Rust version Servo needs.
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/^host: //p')"
+}
+
+build() {
+  cd "$pkgname"
+  CARGO_TARGET_DIR="$(_target_dir)" cargo build --frozen --release -p vb-app
+}
+
+package() {
+  cd "$pkgname"
+  install -Dm755 "$(_target_dir)/release/vbrowser" "$pkgdir/usr/bin/vbrowser"
+  install -Dm644 packaging/linux/vbrowser.desktop \
+    "$pkgdir/usr/share/applications/vbrowser.desktop"
+  install -Dm644 packaging/linux/vbrowser.svg \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/vbrowser.svg"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

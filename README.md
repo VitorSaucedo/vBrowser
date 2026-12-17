@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/simbolo.svg" width="88" alt="Símbolo do Vbrowser: um V branco num círculo laranja">
+  <img src="packaging/linux/vbrowser.svg" width="88" alt="Símbolo do Vbrowser: um V branco num círculo laranja">
 </p>
 
 <h1 align="center">Vbrowser</h1>

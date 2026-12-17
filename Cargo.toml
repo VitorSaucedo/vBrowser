@@ -62,3 +62,8 @@ unwrap_used = "warn"
 dbg_macro = "warn"
 print_stdout = "warn"
 todo = "warn"
+
+# Release builds drop symbol tables: the binary shrinks from 170 to 129 MB.
+# Panic messages and logs are unchanged; backtraces lose function names.
+[profile.release]
+strip = true
