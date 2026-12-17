@@ -24,6 +24,7 @@ mod tab_events;
 
 use crate::EngineWake;
 use crate::appearance;
+use crate::bookmarks::Bookmarks;
 use crate::browser_api::BrowserApi;
 use crate::favicons::Favicons;
 use crate::file_picker::FilePicker;
@@ -39,6 +40,7 @@ use crate::settings_api::{SettingsApi, SettingsStore};
 use crate::shield::ShieldBlocker;
 use crate::shortcuts;
 use crate::site_exceptions::SiteExceptions;
+use crate::suggestions::Suggestions;
 use crate::tabs::BrowserTabs;
 use crate::ui::Ui;
 use crate::zoom::{SiteZooms, WheelZoom};
@@ -63,6 +65,10 @@ pub(crate) struct Running {
     live: LiveSettings,
     /// Records visits and serves the history page.
     history: History,
+    /// The star in the bar; also serves the bookmarks page.
+    bookmarks: Bookmarks,
+    /// What the address field suggests for the text being typed.
+    suggestions: Suggestions,
     /// Sites where the user turned blocking off.
     sites: SiteExceptions,
     /// Filter list updates.
@@ -151,7 +157,9 @@ impl Running {
         let sites = SiteExceptions::new(database.clone(), shield.clone());
         let site_zooms = SiteZooms::load(database.clone());
         let session = Session::new(database.clone(), startup.settings.startup);
-        let history = History::new(database, Rc::clone(&store));
+        let history = History::new(database.clone(), Rc::clone(&store));
+        let bookmarks = Bookmarks::new(database.clone());
+        let suggestions = Suggestions::new(database, Rc::clone(&store));
         let config = EngineConfig {
             size: surface_size(window.inner_size()),
             scale: ScaleFactor::new(window.scale_factor())?,
@@ -166,6 +174,7 @@ impl Running {
             BrowserApi {
                 settings: SettingsApi(Rc::clone(&store)),
                 history: history.clone(),
+                bookmarks: bookmarks.clone(),
                 sites: sites.clone(),
                 filters: filters.clone(),
             },
@@ -198,6 +207,8 @@ impl Running {
             search,
             live: LiveSettings::new(store, shield, filters.clone(), shared_search),
             history,
+            bookmarks,
+            suggestions,
             sites,
             filters,
             files,

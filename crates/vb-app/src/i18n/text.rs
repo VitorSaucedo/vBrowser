@@ -118,10 +118,26 @@ pub(crate) enum Text {
     StartupNewTab,
     StartupRestore,
     SettingsStartupHint,
+    BookmarkAdd,
+    BookmarkRemove,
+    SuggestOpenAddress,
+    SettingsSuggestions,
+    SettingsSuggestionsHint,
+    Bookmarks,
+    BookmarksSearch,
+    BookmarksEmpty,
+    BookmarksNoResults,
+    BookmarksName,
+    BookmarksRename,
+    BookmarksSave,
+    BookmarksCancel,
+    BookmarksDelete,
+    BookmarksLoadFailed,
+    BookmarksActionFailed,
 }
 
 impl Text {
-    pub(super) const ALL: [Self; 114] = [
+    pub(super) const ALL: [Self; 130] = [
         Self::Back,
         Self::Forward,
         Self::Reload,
@@ -236,6 +252,22 @@ impl Text {
         Self::StartupNewTab,
         Self::StartupRestore,
         Self::SettingsStartupHint,
+        Self::BookmarkAdd,
+        Self::BookmarkRemove,
+        Self::SuggestOpenAddress,
+        Self::SettingsSuggestions,
+        Self::SettingsSuggestionsHint,
+        Self::Bookmarks,
+        Self::BookmarksSearch,
+        Self::BookmarksEmpty,
+        Self::BookmarksNoResults,
+        Self::BookmarksName,
+        Self::BookmarksRename,
+        Self::BookmarksSave,
+        Self::BookmarksCancel,
+        Self::BookmarksDelete,
+        Self::BookmarksLoadFailed,
+        Self::BookmarksActionFailed,
     ];
 
     pub(super) fn key(self) -> &'static str {
@@ -354,6 +386,22 @@ impl Text {
             Self::StartupNewTab => "startup_new_tab",
             Self::StartupRestore => "startup_restore",
             Self::SettingsStartupHint => "settings_startup_hint",
+            Self::BookmarkAdd => "bookmark_add",
+            Self::BookmarkRemove => "bookmark_remove",
+            Self::SuggestOpenAddress => "suggest_open_address",
+            Self::SettingsSuggestions => "settings_suggestions",
+            Self::SettingsSuggestionsHint => "settings_suggestions_hint",
+            Self::Bookmarks => "bookmarks",
+            Self::BookmarksSearch => "bookmarks_search",
+            Self::BookmarksEmpty => "bookmarks_empty",
+            Self::BookmarksNoResults => "bookmarks_no_results",
+            Self::BookmarksName => "bookmarks_name",
+            Self::BookmarksRename => "bookmarks_rename",
+            Self::BookmarksSave => "bookmarks_save",
+            Self::BookmarksCancel => "bookmarks_cancel",
+            Self::BookmarksDelete => "bookmarks_delete",
+            Self::BookmarksLoadFailed => "bookmarks_load_failed",
+            Self::BookmarksActionFailed => "bookmarks_action_failed",
         }
     }
 

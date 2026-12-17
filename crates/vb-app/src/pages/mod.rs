@@ -21,6 +21,9 @@ pub(crate) const SETTINGS: &str = "vbrowser://settings/";
 /// Address of the history page.
 pub(crate) const HISTORY: &str = "vbrowser://history/";
 
+/// Address of the bookmarks page.
+pub(crate) const BOOKMARKS: &str = "vbrowser://bookmarks/";
+
 const HTML: &str = "text/html; charset=utf-8";
 const CSS: &str = "text/css; charset=utf-8";
 const JAVASCRIPT: &str = "text/javascript; charset=utf-8";
@@ -35,6 +38,9 @@ const SETTINGS_JS: &str = include_str!("../../../../resources/pages/settings/set
 const HISTORY_HTML: &str = include_str!("../../../../resources/pages/history/index.html");
 const HISTORY_CSS: &str = include_str!("../../../../resources/pages/history/history.css");
 const HISTORY_JS: &str = include_str!("../../../../resources/pages/history/history.js");
+const BOOKMARKS_HTML: &str = include_str!("../../../../resources/pages/bookmarks/index.html");
+const BOOKMARKS_CSS: &str = include_str!("../../../../resources/pages/bookmarks/bookmarks.css");
+const BOOKMARKS_JS: &str = include_str!("../../../../resources/pages/bookmarks/bookmarks.js");
 
 /// Whether `url` is the new tab page, whose address the address field hides.
 pub(crate) fn is_new_tab(url: &str) -> bool {
@@ -85,6 +91,7 @@ pub(crate) struct BundledPages {
     new_tab_html: Vec<String>,
     settings_html: String,
     history_html: String,
+    bookmarks_html: String,
     theme_css: String,
     search: SharedSearch,
 }
@@ -108,6 +115,7 @@ impl BundledPages {
             new_tab_html,
             settings_html: template::render(SETTINGS_HTML, |key| strings.lookup(key))?,
             history_html: template::render(HISTORY_HTML, |key| strings.lookup(key))?,
+            bookmarks_html: template::render(BOOKMARKS_HTML, |key| strings.lookup(key))?,
             theme_css: theme_css::theme_css(),
             search,
         })
@@ -133,6 +141,9 @@ impl InternalPages for BundledPages {
             ("history", "") => (self.history_html.clone().into_bytes().into(), HTML),
             ("history", "history.css") => (HISTORY_CSS.as_bytes().into(), CSS),
             ("history", "history.js") => (HISTORY_JS.as_bytes().into(), JAVASCRIPT),
+            ("bookmarks", "") => (self.bookmarks_html.clone().into_bytes().into(), HTML),
+            ("bookmarks", "bookmarks.css") => (BOOKMARKS_CSS.as_bytes().into(), CSS),
+            ("bookmarks", "bookmarks.js") => (BOOKMARKS_JS.as_bytes().into(), JAVASCRIPT),
             ("shared", "theme.css") => (self.theme_css.clone().into_bytes().into(), CSS),
             ("shared", "fonts/Inter-Regular.ttf") => (fonts::INTER.into(), FONT),
             ("shared", "fonts/SpaceGrotesk-Medium.ttf") => {
@@ -171,6 +182,7 @@ mod tests {
         assert!(html.contains("Pesquisar no Google"));
         assert!(html.contains(r#"href="vbrowser://settings/""#));
         assert!(html.contains(r#"href="vbrowser://history/""#));
+        assert!(html.contains(r#"href="vbrowser://bookmarks/""#));
     }
 
     #[test]
@@ -193,6 +205,7 @@ mod tests {
             "blocking",
             "suspend_after_minutes",
             "max_live_tabs",
+            "suggestions",
         ] {
             assert!(html.contains(&format!(r#"name="{name}""#)), "{name}");
         }
@@ -203,6 +216,13 @@ mod tests {
         let html = html(&pages(), "history");
         assert!(!html.contains("{{"), "unfilled placeholder");
         assert!(html.contains("<title>Histórico</title>"));
+    }
+
+    #[test]
+    fn bookmarks_page_renders_with_shipped_strings() {
+        let html = html(&pages(), "bookmarks");
+        assert!(!html.contains("{{"), "unfilled placeholder");
+        assert!(html.contains("<title>Favoritos</title>"));
     }
 
     #[test]
@@ -222,6 +242,8 @@ mod tests {
             ("settings", "settings.js"),
             ("history", "history.css"),
             ("history", "history.js"),
+            ("bookmarks", "bookmarks.css"),
+            ("bookmarks", "bookmarks.js"),
             ("shared", "theme.css"),
             ("shared", "fonts/Inter-Regular.ttf"),
             ("shared", "fonts/SpaceGrotesk-Medium.ttf"),

@@ -139,3 +139,23 @@ settings_startup = Ao abrir o Vbrowser
 startup_new_tab = Mostrar uma nova aba
 startup_restore = Continuar de onde parei
 settings_startup_hint = As abas da última vez voltam suspensas: só a aba ativa carrega. O histórico de voltar e avançar de cada aba não volta.
+
+# Favoritos (estrela na barra de endereço e vbrowser://bookmarks)
+bookmark_add = Adicionar aos favoritos (Ctrl+D)
+bookmark_remove = Remover dos favoritos (Ctrl+D)
+bookmarks = Favoritos
+bookmarks_search = Pesquisar nos favoritos
+bookmarks_empty = Nenhum favorito ainda. Clique na estrela da barra de endereço, ou use Ctrl+D, para guardar uma página.
+bookmarks_no_results = Nada encontrado.
+bookmarks_name = Nome do favorito
+bookmarks_rename = Renomear
+bookmarks_save = Salvar
+bookmarks_cancel = Cancelar
+bookmarks_delete = Remover dos favoritos
+bookmarks_load_failed = Não foi possível carregar os favoritos.
+bookmarks_action_failed = Não foi possível concluir a ação.
+
+# Sugestões da barra de endereço
+suggest_open_address = Abrir endereço
+settings_suggestions = Sugerir páginas enquanto digito na barra de endereço
+settings_suggestions_hint = As sugestões vêm só dos seus favoritos e do histórico, guardados neste computador. Nada do que você digita é enviado antes de você abrir.

@@ -2,6 +2,7 @@
 
 use vb_engine::{ApiCall, ApiReply, InternalApi};
 
+use crate::bookmarks::Bookmarks;
 use crate::filters::Filters;
 use crate::history::History;
 use crate::settings_api::SettingsApi;
@@ -12,6 +13,7 @@ use crate::site_exceptions::SiteExceptions;
 pub(crate) struct BrowserApi {
     pub(crate) settings: SettingsApi,
     pub(crate) history: History,
+    pub(crate) bookmarks: Bookmarks,
     pub(crate) sites: SiteExceptions,
     pub(crate) filters: Filters,
 }
@@ -23,6 +25,7 @@ impl InternalApi for BrowserApi {
             ("settings", "filter_lists" | "update_filters") => self.filters.call(call),
             ("settings", _) => self.settings.call(call),
             ("history", _) => self.history.call(call),
+            ("bookmarks" | "newtab", _) => self.bookmarks.call(call),
             _ => ApiReply::NotFound,
         }
     }

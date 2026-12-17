@@ -10,6 +10,7 @@
 </head>
 <body>
   <nav class="corner">
+    <a href="vbrowser://bookmarks/">{{bookmarks}}</a>
     <a href="vbrowser://history/">{{history}}</a>
     <a href="vbrowser://settings/">{{settings}}</a>
   </nav>
@@ -28,6 +29,7 @@
              placeholder="{{search_hint}}">
       <button type="submit">{{search}}</button>
     </form>
+    <nav id="shortcuts" class="shortcuts" aria-label="{{bookmarks}}" hidden></nav>
   </main>
 </body>
 </html>

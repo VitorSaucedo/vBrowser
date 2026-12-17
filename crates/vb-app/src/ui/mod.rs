@@ -8,6 +8,7 @@ pub(crate) mod omnibox;
 mod page_controls;
 mod popup_badge;
 mod style;
+mod suggestion_menu;
 mod tab_strip;
 mod toolbar;
 mod zoom_badge;
@@ -21,7 +22,7 @@ use egui::{
 use egui_glow::{CallbackFn, EguiGlow, EventResponse};
 use vb_engine::{
     ControlAnswer, ControlChange, ControlId, PageCompositor, PageCursor, PageId, PageRect,
-    PageState, SurfaceSize,
+    PageState, SearchEngine, SurfaceSize,
 };
 use vb_storage::{Blocking, Site, ZoomPercent};
 use vb_tabs::TabId;
@@ -33,6 +34,7 @@ use winit::window::Window;
 use self::page_controls::{PageControls, PageView};
 use self::toolbar::Toolbar;
 use crate::i18n::Strings;
+use crate::suggestions::Suggestion;
 
 /// Most of the page's width the status text may take.
 const STATUS_MAX_SHARE: f32 = 0.6;
@@ -46,6 +48,10 @@ pub(crate) enum Action {
     /// Navigate the active tab to address field text: an address, or text
     /// to search for with the configured search engine.
     Go(String),
+    /// The address field text changed while editing: find suggestions.
+    AddressTyped(String),
+    /// Bookmark the active page, or remove its bookmark.
+    ToggleBookmark,
     Back,
     Forward,
     Reload,
@@ -94,6 +100,9 @@ pub(crate) struct TabInfo {
     pub(crate) favicon: Option<egui::TextureId>,
     /// Whether the page plays sound or video.
     pub(crate) playing: bool,
+    /// Whether the page is a bookmark; only known for the active tab, and
+    /// `None` for pages that cannot be bookmarked.
+    pub(crate) bookmarked: Option<bool>,
 }
 
 /// Pop-ups on the active page: how many were blocked since it loaded, and
@@ -133,6 +142,18 @@ pub(crate) struct Chrome<'a> {
     pub(crate) cursor: PageCursor,
     /// The page's status text (the link under the pointer). Untrusted.
     pub(crate) status: Option<String>,
+    /// What the address field suggests for the text being typed.
+    pub(crate) suggestions: SuggestionList<'a>,
+}
+
+/// Suggestions for the address field, and the text they were found for:
+/// they are shown only while the field still holds that text.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct SuggestionList<'a> {
+    pub(crate) text: &'a str,
+    pub(crate) found: &'a [Suggestion],
+    /// Search for text that is not an address, named in the first row.
+    pub(crate) search: SearchEngine,
 }
 
 impl Chrome<'_> {

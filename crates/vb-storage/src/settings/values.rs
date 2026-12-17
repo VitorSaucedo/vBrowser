@@ -30,6 +30,18 @@ pub enum HistoryRecording {
     Off,
 }
 
+/// Whether the address field suggests bookmarks and visited pages while
+/// typing. Suggestions are local only: what is typed never leaves the
+/// computer until it is opened.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum AddressSuggestions {
+    /// Suggest from bookmarks and history.
+    #[default]
+    On,
+    /// Show only what Enter would do with the typed text.
+    Off,
+}
+
 /// Whether the filter lists are updated by download when they expire.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum FilterUpdates {
@@ -134,6 +146,14 @@ pub(super) fn parse_history(value: &str) -> Option<HistoryRecording> {
     match value {
         "on" => Some(HistoryRecording::On),
         "off" => Some(HistoryRecording::Off),
+        _ => None,
+    }
+}
+
+pub(super) fn parse_suggestions(value: &str) -> Option<AddressSuggestions> {
+    match value {
+        "on" => Some(AddressSuggestions::On),
+        "off" => Some(AddressSuggestions::Off),
         _ => None,
     }
 }

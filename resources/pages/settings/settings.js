@@ -22,7 +22,7 @@ function show(settings) {
       radio.checked = radio.value === settings[name];
     }
   }
-  for (const name of ["blocking", "history", "filter_updates"]) {
+  for (const name of ["blocking", "history", "filter_updates", "suggestions"]) {
     form.elements.namedItem(name).checked = settings[name] === "on";
   }
   form.elements.namedItem("suspend_after_minutes").value = settings.suspend_after_minutes;

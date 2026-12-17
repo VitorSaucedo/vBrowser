@@ -5,7 +5,7 @@
 
 use std::f32::consts::PI;
 
-use egui::{Color32, Painter, Pos2, Response, Sense, Stroke, Vec2, vec2};
+use egui::{Color32, Mesh, Painter, Pos2, Response, Sense, Shape, Stroke, Vec2, vec2};
 use vb_theme::METRICS;
 
 use super::style::{self, LINE_WIDTH, color};
@@ -26,6 +26,12 @@ pub(super) enum Icon {
     Popup,
     /// A speaker with sound waves: the tab plays sound.
     Speaker,
+    /// A five-pointed star: bookmarks.
+    Star,
+    /// A magnifying glass: search.
+    Search,
+    /// A clock face: a page from the history.
+    Clock,
 }
 
 /// Paints `icon` centered on `center`, `size` logical pixels wide.
@@ -48,11 +54,72 @@ fn polylines(icon: Icon, center: Pos2, size: f32) -> Vec<Vec<Pos2>> {
         Icon::Shield => shield(),
         Icon::Popup => popup(),
         Icon::Speaker => speaker(),
+        Icon::Star => vec![star()],
+        Icon::Search => search(),
+        Icon::Clock => clock(),
     };
     design
         .into_iter()
         .map(|line| line.into_iter().map(place).collect())
         .collect()
+}
+
+/// Paints a solid star centered on `center`, `size` logical pixels wide,
+/// under the outline [`Icon::Star`] draws.
+pub(super) fn fill_star(painter: &Painter, center: Pos2, size: f32, fill: Color32) {
+    let scale = size / DESIGN_SIZE;
+    let outline = star();
+    // The star is star-shaped around its center, so a fan of triangles from
+    // the center covers it exactly.
+    let mut mesh = Mesh::default();
+    mesh.colored_vertex(center, fill);
+    for point in &outline {
+        mesh.colored_vertex(center + *point * scale, fill);
+    }
+    let corners = outline.len() as u32;
+    for index in 1..corners {
+        mesh.add_triangle(0, index, index + 1);
+    }
+    painter.add(Shape::mesh(mesh));
+}
+
+/// The closed outline of a five-pointed star, point up.
+fn star() -> Vec<Vec2> {
+    const OUTER: f32 = 7.0;
+    const INNER: f32 = 2.9;
+    // A star's center sits a little below the middle of its height.
+    let center = vec2(0.0, 0.6);
+    (0..=10_u8)
+        .map(|corner| {
+            let radius = if corner % 2 == 0 { OUTER } else { INNER };
+            let angle = -PI / 2.0 + f32::from(corner) * PI / 5.0;
+            center + Vec2::angled(angle) * radius
+        })
+        .collect()
+}
+
+/// A circle of `radius` around `center`, as a closed polyline.
+fn circle(center: Vec2, radius: f32) -> Vec<Vec2> {
+    const STEPS: u8 = 24;
+    (0..=STEPS)
+        .map(|step| center + Vec2::angled(2.0 * PI * f32::from(step) / f32::from(STEPS)) * radius)
+        .collect()
+}
+
+/// A lens with a handle towards the lower right.
+fn search() -> Vec<Vec<Vec2>> {
+    let lens = vec2(-1.5, -1.5);
+    let radius = 4.5;
+    let rim = lens + Vec2::angled(PI / 4.0) * radius;
+    vec![circle(lens, radius), vec![rim, vec2(6.0, 6.0)]]
+}
+
+/// A clock face showing three o'clock.
+fn clock() -> Vec<Vec<Vec2>> {
+    vec![
+        circle(Vec2::ZERO, 6.0),
+        vec![vec2(0.0, -3.5), Vec2::ZERO, vec2(3.0, 0.0)],
+    ]
 }
 
 /// A horizontal arrow; `direction` is -1.0 for left and 1.0 for right.
@@ -243,13 +310,18 @@ pub(super) fn button(
 mod tests {
     use super::*;
 
-    const ALL: [Icon; 6] = [
+    const ALL: [Icon; 11] = [
         Icon::Back,
         Icon::Forward,
         Icon::Reload,
         Icon::NewTab,
         Icon::Close,
         Icon::Shield,
+        Icon::Popup,
+        Icon::Speaker,
+        Icon::Star,
+        Icon::Search,
+        Icon::Clock,
     ];
 
     #[test]
@@ -264,6 +336,19 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn star_outline_is_closed_with_five_points() {
+        let outline = star();
+        assert_eq!(outline.len(), 11);
+        assert!((outline[0] - outline[10]).length() < 1e-4);
+        let tips = outline[..10]
+            .iter()
+            .step_by(2)
+            .filter(|point| point.y < 0.0)
+            .count();
+        assert_eq!(tips, 3, "the top point and the two arms");
     }
 
     #[test]

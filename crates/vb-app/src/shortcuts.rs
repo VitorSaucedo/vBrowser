@@ -16,6 +16,10 @@ pub(crate) enum Command {
     OpenSettings,
     /// Opens the history page in a new tab (Ctrl+H).
     OpenHistory,
+    /// Opens the bookmarks page in a new tab (Ctrl+Shift+O).
+    OpenBookmarks,
+    /// Bookmarks the page, or removes its bookmark (Ctrl+D).
+    ToggleBookmark,
     /// Reloads the page (F5, Ctrl+R).
     Reload,
     /// Stops loading the page (Esc, only while it loads).
@@ -89,6 +93,7 @@ fn ctrl_character(text: &str, shift: bool) -> Option<Command> {
     if shift {
         return match text {
             "t" => Some(Command::ReopenClosedTab),
+            "o" => Some(Command::OpenBookmarks),
             // There is no reload that skips the cache in Servo 0.9.0.
             "r" => Some(Command::Reload),
             _ => None,
@@ -100,6 +105,7 @@ fn ctrl_character(text: &str, shift: bool) -> Option<Command> {
         "l" => Some(Command::FocusAddress),
         "," => Some(Command::OpenSettings),
         "h" => Some(Command::OpenHistory),
+        "d" => Some(Command::ToggleBookmark),
         "r" => Some(Command::Reload),
         "0" => Some(Command::Zoom(ZoomStep::Reset)),
         "9" => Some(Command::GoToLastTab),
@@ -161,6 +167,7 @@ mod tests {
         assert_eq!(ctrl("l"), Some(Command::FocusAddress));
         assert_eq!(ctrl(","), Some(Command::OpenSettings));
         assert_eq!(ctrl("h"), Some(Command::OpenHistory));
+        assert_eq!(ctrl("d"), Some(Command::ToggleBookmark));
         assert_eq!(ctrl("r"), Some(Command::Reload));
         // Caps Lock reports upper case.
         assert_eq!(ctrl("T"), Some(Command::NewTab));
@@ -173,6 +180,8 @@ mod tests {
         assert_eq!(reopen, Some(Command::ReopenClosedTab));
         let reload = command(&character("R"), ctrl_shift, IDLE);
         assert_eq!(reload, Some(Command::Reload));
+        let bookmarks = command(&character("O"), ctrl_shift, IDLE);
+        assert_eq!(bookmarks, Some(Command::OpenBookmarks));
         assert_eq!(command(&character("W"), ctrl_shift, IDLE), None);
     }
 
