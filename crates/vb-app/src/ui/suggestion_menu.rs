@@ -126,11 +126,11 @@ fn row(ui: &mut egui::Ui, width: f32, (icon, text): (Icon, LayoutJob), selected:
         let radius = CornerRadius::same(METRICS.corner_radius.saturating_sub(2));
         painter.rect_filled(rect, radius, color(palette.chip));
     }
-    let icon_center = rect.left_center() + vec2(8.0 + METRICS.small_icon_size / 2.0, 0.0);
+    let icon_center = rect.left_center() + vec2(8.0 + METRICS.icon_size / 2.0, 0.0);
     let ink = Stroke::new(METRICS.icon_stroke, color(palette.text_muted));
-    icons::paint(painter, icon, icon_center, METRICS.small_icon_size, ink);
+    icons::paint(painter, icon, icon_center, METRICS.icon_size, ink);
 
-    let text_left = icon_center.x + METRICS.small_icon_size / 2.0 + ICON_GAP;
+    let text_left = icon_center.x + METRICS.icon_size / 2.0 + ICON_GAP;
     let mut text = text;
     text.wrap = TextWrapping::truncate_at_width((rect.right() - 8.0 - text_left).max(0.0));
     let galley = ui.fonts_mut(|fonts| fonts.layout_job(text));
