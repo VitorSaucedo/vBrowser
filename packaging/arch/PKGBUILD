@@ -2,7 +2,7 @@
 #
 # Builds Vbrowser from the release tag. To build another checkout instead,
 # for example before tagging:
-#   VB_REPOSITORY=/path/to/vBrowser VB_REF=branch=main makepkg
+#   VB_REPOSITORY=file:///path/to/vBrowser VB_REF=branch=main makepkg
 # VB_TARGET_DIR reuses an existing Cargo target directory, so Servo is not
 # compiled again from scratch.
 
