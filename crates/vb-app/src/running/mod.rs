@@ -14,7 +14,7 @@ use vb_theme::Scheme;
 use winit::dpi::PhysicalSize;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
-use winit::window::{Window, WindowId};
+use winit::window::{Window, WindowAttributes, WindowId};
 
 mod control;
 mod find;
@@ -49,6 +49,27 @@ use crate::zoom::{SiteZooms, WheelZoom};
 
 /// Product name shown in the window title.
 const APP_NAME: &str = "Vbrowser";
+
+/// Application id on Wayland and window class on X11. It matches the name of
+/// the installed `vbrowser.desktop` file, so desktops show the right icon.
+#[cfg(all(
+    unix,
+    not(any(target_os = "macos", target_os = "ios", target_os = "android"))
+))]
+const APP_ID: &str = "vbrowser";
+
+/// The main window's title and, on Linux and the BSDs, its application id.
+fn window_attributes() -> WindowAttributes {
+    let attributes = Window::default_attributes().with_title(APP_NAME);
+    // Wayland's and X11's `with_name` set the same field; one call names both.
+    #[cfg(all(
+        unix,
+        not(any(target_os = "macos", target_os = "ios", target_os = "android"))
+    ))]
+    let attributes =
+        winit::platform::wayland::WindowAttributesExtWayland::with_name(attributes, APP_ID, APP_ID);
+    attributes
+}
 
 /// The open browser window.
 ///
@@ -117,7 +138,7 @@ impl Running {
         let start_page = WebAddress::parse(pages::NEW_TAB).context("invalid start page")?;
         let internal_pages =
             BundledPages::new(&strings, shared_search.clone()).context("invalid internal page")?;
-        let attributes = Window::default_attributes().with_title(APP_NAME);
+        let attributes = window_attributes();
         let window = Rc::new(
             event_loop
                 .create_window(attributes)
