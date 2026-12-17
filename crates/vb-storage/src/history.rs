@@ -5,6 +5,7 @@
 
 use rusqlite::{OptionalExtension as _, Row, params};
 
+use crate::text_search::like_pattern;
 use crate::{Database, StorageError};
 
 /// Milliseconds since the Unix epoch, in UTC.
@@ -155,20 +156,6 @@ fn visit_from_row(row: &Row<'_>) -> rusqlite::Result<Visit> {
         title: row.get(2)?,
         visited_at: Timestamp(row.get(3)?),
     })
-}
-
-/// A `LIKE` pattern matching `text` anywhere, with its wildcards escaped.
-fn like_pattern(text: &str) -> String {
-    let mut pattern = String::with_capacity(text.len() + 2);
-    pattern.push('%');
-    for character in text.chars() {
-        if matches!(character, '%' | '_' | '\\') {
-            pattern.push('\\');
-        }
-        pattern.push(character);
-    }
-    pattern.push('%');
-    pattern
 }
 
 #[cfg(test)]

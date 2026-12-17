@@ -3,6 +3,7 @@
 //! Everything lives in one [`Profile`] directory per user; the browser's own
 //! data is in its [`Database`].
 
+mod bookmarks;
 mod database;
 mod filter_lists;
 mod history;
@@ -10,16 +11,20 @@ mod profile;
 mod session;
 mod settings;
 mod sites;
+mod suggestions;
+mod text_search;
 mod zoom;
 
+pub use bookmarks::{Bookmark, BookmarkId};
 pub use database::{Database, LoadedSettings, StorageError};
 pub use filter_lists::StoredList;
 pub use history::{HistoryQuery, Timestamp, Visit, VisitId};
 pub use profile::{Os, Profile, ProfileError};
 pub use session::SessionTab;
 pub use settings::{
-    Appearance, Blocking, FilterUpdates, HistoryRecording, IdleMinutes, LiveTabs, SearchProvider,
-    SettingError, Settings, Startup,
+    AddressSuggestions, Appearance, Blocking, FilterUpdates, HistoryRecording, IdleMinutes,
+    LiveTabs, SearchProvider, SettingError, Settings, Startup,
 };
 pub use sites::Site;
+pub use suggestions::VisitedPage;
 pub use zoom::ZoomPercent;

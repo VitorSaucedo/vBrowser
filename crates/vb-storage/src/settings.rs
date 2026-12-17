@@ -6,12 +6,12 @@
 mod values;
 
 pub use self::values::{
-    Appearance, Blocking, FilterUpdates, HistoryRecording, IdleMinutes, LiveTabs, SearchProvider,
-    Startup,
+    AddressSuggestions, Appearance, Blocking, FilterUpdates, HistoryRecording, IdleMinutes,
+    LiveTabs, SearchProvider, Startup,
 };
 use self::values::{
     parse_appearance, parse_blocking, parse_filter_updates, parse_history, parse_search,
-    parse_startup,
+    parse_startup, parse_suggestions,
 };
 
 /// Everything the user can set.
@@ -33,6 +33,8 @@ pub struct Settings {
     pub appearance: Appearance,
     /// What shows when the browser starts.
     pub startup: Startup,
+    /// Whether the address field suggests pages while typing.
+    pub suggestions: AddressSuggestions,
 }
 
 /// Storage keys. Renaming one loses the stored value: add a new key instead.
@@ -44,6 +46,7 @@ const HISTORY: &str = "history";
 const FILTER_UPDATES: &str = "filter_updates";
 const APPEARANCE: &str = "appearance";
 const STARTUP: &str = "startup";
+const SUGGESTIONS: &str = "suggestions";
 
 /// Why [`Settings::set`] refused a change.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -65,7 +68,7 @@ impl Settings {
     /// let pairs = Settings::default().to_pairs();
     /// assert_eq!(pairs[0], ("search", "google".to_owned()));
     /// ```
-    pub fn to_pairs(self) -> [(&'static str, String); 8] {
+    pub fn to_pairs(self) -> [(&'static str, String); 9] {
         let search = match self.search {
             SearchProvider::Google => "google",
             SearchProvider::DuckDuckGo => "duckduckgo",
@@ -91,6 +94,10 @@ impl Settings {
             Startup::NewTab => "new_tab",
             Startup::Restore => "restore",
         };
+        let suggestions = match self.suggestions {
+            AddressSuggestions::On => "on",
+            AddressSuggestions::Off => "off",
+        };
         [
             (SEARCH, search.to_owned()),
             (BLOCKING, blocking.to_owned()),
@@ -100,6 +107,7 @@ impl Settings {
             (FILTER_UPDATES, filter_updates.to_owned()),
             (APPEARANCE, appearance.to_owned()),
             (STARTUP, startup.to_owned()),
+            (SUGGESTIONS, suggestions.to_owned()),
         ]
     }
 
@@ -131,6 +139,7 @@ impl Settings {
             FILTER_UPDATES => parse_filter_updates(value).map(|v| self.filter_updates = v),
             APPEARANCE => parse_appearance(value).map(|v| self.appearance = v),
             STARTUP => parse_startup(value).map(|v| self.startup = v),
+            SUGGESTIONS => parse_suggestions(value).map(|v| self.suggestions = v),
             _ => return Err(SettingError::UnknownKey),
         };
         valid.ok_or(SettingError::InvalidValue)
@@ -170,6 +179,7 @@ mod tests {
             filter_updates: FilterUpdates::Off,
             appearance: Appearance::Dark,
             startup: Startup::Restore,
+            suggestions: AddressSuggestions::Off,
         }
     }
 
@@ -182,6 +192,7 @@ mod tests {
         assert_eq!(defaults.filter_updates, FilterUpdates::On);
         assert_eq!(defaults.appearance, Appearance::System);
         assert_eq!(defaults.startup, Startup::NewTab);
+        assert_eq!(defaults.suggestions, AddressSuggestions::On);
         assert_eq!(defaults.suspend_after.get(), 20);
         assert_eq!(defaults.max_live_tabs.get(), 6);
     }
@@ -212,6 +223,7 @@ mod tests {
             ("max_live_tabs", "-1"),
             ("appearance", "sepia"),
             ("startup", "yesterday"),
+            ("suggestions", "maybe"),
         ]);
         assert_eq!(settings, Settings::default());
         assert_eq!(
@@ -222,7 +234,8 @@ mod tests {
                 "suspend_after_minutes",
                 "max_live_tabs",
                 "appearance",
-                "startup"
+                "startup",
+                "suggestions"
             ]
         );
     }

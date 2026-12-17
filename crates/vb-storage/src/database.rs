@@ -46,6 +46,14 @@ const MIGRATIONS: &[&str] = &[
         title TEXT,
         active INTEGER NOT NULL
     ) STRICT;",
+    // 7: saved pages (see `bookmarks`).
+    "CREATE TABLE bookmarks (
+        id INTEGER PRIMARY KEY,
+        url TEXT NOT NULL UNIQUE,
+        title TEXT NOT NULL,
+        added_at INTEGER NOT NULL
+    ) STRICT;
+    CREATE INDEX bookmarks_by_time ON bookmarks (added_at, id);",
 ];
 
 /// Why the database cannot be used.
@@ -232,7 +240,7 @@ mod tests {
             error,
             StorageError::NewerSchema {
                 found: 99,
-                known: 6
+                known: 7
             }
         ));
         let version: u32 = Connection::open(&path)
