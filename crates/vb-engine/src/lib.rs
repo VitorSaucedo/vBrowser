@@ -13,6 +13,7 @@ mod favicon;
 mod filter;
 mod input;
 mod internal;
+mod js;
 mod page;
 mod pages;
 mod popups;
