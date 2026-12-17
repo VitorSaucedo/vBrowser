@@ -15,7 +15,7 @@
 
 > **Projeto experimental.** O Vbrowser é um projeto pessoal, em fase inicial. Ele já serve
 > para ler, pesquisar e navegar em boa parte da web, mas ainda **não substitui** o
-> Firefox, o Chrome ou o Edge. Leia a seção [Limitações](#limitações) antes de experimentar.
+> Firefox, o Chrome ou o Edge. Leia a seção [Limitações](#limitações) antes de instalar.
 
 ## O que é
 
@@ -170,15 +170,40 @@ versão de cada vez, testando tudo. Isso quer dizer que:
 
 ## Plataformas
 
-- **Linux:** é onde o Vbrowser é desenvolvido e testado (Arch Linux). Mint, Ubuntu, Debian e
-  Fedora estão nos planos.
+- **Linux:** é onde o Vbrowser é desenvolvido e testado (Arch Linux). O AppImage foi feito
+  para rodar também no Linux Mint 21 ou mais novo, Ubuntu 22.04 ou mais novo, Debian 12 ou
+  mais novo e Fedora, mas até agora só foi testado no Arch.
 - **Windows:** previsto, mas ainda não testado.
 - **macOS:** opcional. Android e iOS estão fora do escopo.
 
-## Como experimentar
+## Como instalar
 
-Ainda não há instalador. Por enquanto, o Vbrowser é compilado a partir do código-fonte, o
-que pede algum conhecimento técnico:
+Os arquivos ficam na página de [versões (releases)](https://github.com/VitorSaucedo/vBrowser/releases).
+Escolha um deles:
+
+**Qualquer distribuição Linux (AppImage).** Baixe `Vbrowser-0.1.0-x86_64.AppImage`, dê
+permissão de execução e abra:
+
+```bash
+chmod +x Vbrowser-0.1.0-x86_64.AppImage
+./Vbrowser-0.1.0-x86_64.AppImage
+```
+
+Se quiser que ele apareça no menu de aplicativos, use um gerenciador de AppImages, como o
+Gear Lever.
+
+**Arch Linux e derivados.** Baixe `vbrowser-0.1.0-1-x86_64.pkg.tar.zst` e instale com:
+
+```bash
+sudo pacman -U vbrowser-0.1.0-1-x86_64.pkg.tar.zst
+```
+
+O Vbrowser aparece no menu de aplicativos. Também dá para montar o pacote a partir do
+código, com o `PKGBUILD` em `packaging/arch/`.
+
+### Compilar a partir do código
+
+Para quem quer mexer no código:
 
 1. Instale o [Rust](https://rustup.rs) e as dependências de sistema do Servo para a sua
    distribuição (veja o [guia do Servo](https://book.servo.org)).
@@ -189,7 +214,8 @@ que pede algum conhecimento técnico:
    ```
 
 A primeira compilação demora bastante (dezenas de minutos) e ocupa vários GB, porque o
-Servo inteiro é compilado junto. As seguintes são rápidas.
+Servo inteiro é compilado junto. As seguintes são rápidas. O AppImage é montado com
+`packaging/appimage/build.sh`, que usa o podman.
 
 ## Licença
 
