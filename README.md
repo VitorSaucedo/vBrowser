@@ -170,9 +170,10 @@ versão de cada vez, testando tudo. Isso quer dizer que:
 
 ## Plataformas
 
-- **Linux:** é onde o Vbrowser é desenvolvido e testado (Arch Linux). O AppImage foi feito
-  para rodar também no Linux Mint 21 ou mais novo, Ubuntu 22.04 ou mais novo, Debian 12 ou
-  mais novo e Fedora, mas até agora só foi testado no Arch.
+- **Linux:** é onde o Vbrowser é desenvolvido (Arch Linux). O AppImage foi testado no Arch,
+  no Ubuntu 22.04 e no Debian 12, e deve rodar em qualquer distribuição com glibc 2.35 ou
+  mais nova: Linux Mint 21 ou mais novo, Ubuntu 22.04 ou mais novo, Debian 12 ou mais novo,
+  Fedora.
 - **Windows:** previsto, mas ainda não testado.
 - **macOS:** opcional. Android e iOS estão fora do escopo.
 
