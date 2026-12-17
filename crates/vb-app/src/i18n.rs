@@ -42,10 +42,7 @@ impl Strings {
                 bail!("line {number}: repeated key `{key}`");
             }
         }
-        if let Some(missing) = Text::ALL
-            .into_iter()
-            .find(|text| !values.contains_key(text))
-        {
+        if let Some(missing) = Text::ALL.iter().find(|text| !values.contains_key(text)) {
             bail!("missing key `{}`", missing.key());
         }
         Ok(Self(values))
@@ -70,7 +67,7 @@ mod tests {
     /// A file with every key, each text being its key in upper case.
     fn complete() -> String {
         Text::ALL
-            .into_iter()
+            .iter()
             .map(|text| format!("{} = {}\n", text.key(), text.key().to_uppercase()))
             .collect()
     }
