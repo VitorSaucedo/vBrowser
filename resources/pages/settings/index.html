@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="{{lang}}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,6 +16,16 @@
           data-invalid="{{settings_invalid}}"
           data-save-failed="{{settings_save_failed}}"
           data-load-failed="{{settings_load_failed}}">
+      <section>
+        <h2>{{settings_language}}</h2>
+        <fieldset>
+          <legend class="visually-hidden">{{settings_language}}</legend>
+          <label class="choice" lang="en"><input type="radio" name="language" value="en"> {{language_english}}</label>
+          <label class="choice" lang="pt-BR"><input type="radio" name="language" value="pt-BR"> {{language_portuguese}}</label>
+        </fieldset>
+        <p class="hint">{{settings_language_hint}}</p>
+      </section>
+
       <section>
         <h2>{{settings_search}}</h2>
         <fieldset>
@@ -54,6 +64,7 @@
       <section>
         <h2>{{settings_filters}}</h2>
         <ul id="filter-lists" class="sites lists"
+            data-date-format="{{date_format}}"
             data-version="{{settings_filter_version}}"
             data-checked="{{settings_filter_checked}}"
             data-never="{{settings_filter_never}}"

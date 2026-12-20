@@ -10,18 +10,18 @@ use vb_storage::{Blocking, SearchProvider, Settings};
 use vb_tabs::SuspensionPolicy;
 
 use crate::filters::Filters;
-use crate::pages::SharedSearch;
+use crate::pages::SharedChoices;
 use crate::settings_api::SettingsStore;
 use crate::shield::ShieldBlocker;
 
 /// The settings the settings page changes, and the parts of the browser that
-/// follow them without the window's help: the new tab page and the blocker.
+/// follow them without the window's help: the internal pages and the blocker.
 #[derive(Debug)]
 pub(crate) struct LiveSettings {
     store: Rc<SettingsStore>,
     shield: ShieldBlocker,
     filters: Filters,
-    search: SharedSearch,
+    choices: SharedChoices,
 }
 
 impl LiveSettings {
@@ -29,13 +29,13 @@ impl LiveSettings {
         store: Rc<SettingsStore>,
         shield: ShieldBlocker,
         filters: Filters,
-        search: SharedSearch,
+        choices: SharedChoices,
     ) -> Self {
         Self {
             store,
             shield,
             filters,
-            search,
+            choices,
         }
     }
 
@@ -45,11 +45,12 @@ impl LiveSettings {
     }
 
     /// The settings, if the settings page changed them since the last call.
-    /// The new tab page and blocking already follow them; the caller applies
+    /// The internal pages and blocking already follow them; the caller applies
     /// the rest.
     pub(crate) fn take_change(&self) -> Option<Settings> {
         let settings = self.store.take_change()?;
-        self.search.set(search_engine(settings.search));
+        self.choices
+            .set(search_engine(settings.search), settings.language);
         self.set_blocking(settings.blocking);
         Some(settings)
     }

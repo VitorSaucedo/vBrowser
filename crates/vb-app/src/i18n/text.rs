@@ -164,6 +164,11 @@ texts! {
     FindPrevious => "find_previous",
     FindNext => "find_next",
     FindClose => "find_close",
+    DateFormat => "date_format",
+    SettingsLanguage => "settings_language",
+    LanguageEnglish => "language_english",
+    LanguagePortuguese => "language_portuguese",
+    SettingsLanguageHint => "settings_language_hint",
 }
 
 impl Text {

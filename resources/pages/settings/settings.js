@@ -17,7 +17,7 @@ async function call(endpoint, method) {
 
 /** Shows `settings` (key to text value) in the form. */
 function show(settings) {
-  for (const name of ["search", "appearance", "startup"]) {
+  for (const name of ["language", "search", "appearance", "startup"]) {
     for (const radio of form.querySelectorAll(`input[name="${name}"]`)) {
       radio.checked = radio.value === settings[name];
     }
@@ -53,6 +53,10 @@ form.addEventListener("change", async (event) => {
     current = await call(`set?${query}`, "POST");
     show(current);
     report("saved");
+    if (input.name === "language") {
+      // The browser fills the texts in: ask for the page in the new language.
+      location.reload();
+    }
   } catch (error) {
     if (current) {
       show(current);
@@ -107,11 +111,14 @@ function pad(number) {
   return String(number).padStart(2, "0");
 }
 
-/** `16/12/2026 18:02` in local time. */
+/** `2026-12-16 18:02` in local time, the date in the language's format. */
 function formatTime(milliseconds) {
   const date = new Date(milliseconds);
-  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ` +
-    `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const day = lists.dataset.dateFormat
+    .replace("YYYY", date.getFullYear())
+    .replace("MM", pad(date.getMonth() + 1))
+    .replace("DD", pad(date.getDate()));
+  return `${day} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 /** One line of details about a list. */

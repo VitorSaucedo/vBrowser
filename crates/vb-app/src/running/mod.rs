@@ -34,7 +34,7 @@ use crate::find::Finder;
 use crate::history::{self, History};
 use crate::i18n::Strings;
 use crate::input::InputTranslator;
-use crate::pages::{self, BundledPages, SharedSearch};
+use crate::pages::{self, BundledPages, SharedChoices};
 use crate::profile::Startup;
 use crate::session::Session;
 use crate::settings::{self, LiveSettings};
@@ -132,12 +132,11 @@ impl Running {
         addresses: Vec<WebAddress>,
         startup: Startup,
     ) -> anyhow::Result<Self> {
-        let strings = Strings::load()?;
+        let strings = Strings::load(startup.settings.language)?;
         let search = settings::search_engine(startup.settings.search);
-        let shared_search = SharedSearch::new(search);
+        let choices = SharedChoices::new(search, startup.settings.language);
         let start_page = WebAddress::parse(pages::NEW_TAB).context("invalid start page")?;
-        let internal_pages =
-            BundledPages::new(&strings, shared_search.clone()).context("invalid internal page")?;
+        let internal_pages = BundledPages::new(choices.clone()).context("invalid internal page")?;
         let attributes = window_attributes();
         let window = Rc::new(
             event_loop
@@ -230,7 +229,7 @@ impl Running {
             tabs: BrowserTabs::new(settings::suspension_policy(&store.current())),
             start_page,
             search,
-            live: LiveSettings::new(store, shield, filters.clone(), shared_search),
+            live: LiveSettings::new(store, shield, filters.clone(), choices),
             history,
             bookmarks,
             suggestions,
@@ -285,6 +284,7 @@ impl Running {
             self.search = settings::search_engine(changed.search);
             self.tabs.set_policy(settings::suspension_policy(&changed));
             self.apply_scheme(changed.appearance);
+            self.apply_language(changed.language);
             self.session.set_startup(changed.startup);
         }
     }

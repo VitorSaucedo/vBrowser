@@ -126,6 +126,29 @@ pub enum Startup {
     Restore,
 }
 
+/// The language of the browser's interface and its own pages.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Language {
+    /// English (`idioma_interface`).
+    #[default]
+    English,
+    /// Brazilian Portuguese.
+    BrazilianPortuguese,
+}
+
+impl Language {
+    /// Every language, the default first.
+    pub const ALL: [Self; 2] = [Self::English, Self::BrazilianPortuguese];
+
+    /// The BCP 47 tag, as stored and as HTML's `lang` takes it.
+    pub fn tag(self) -> &'static str {
+        match self {
+            Self::English => "en",
+            Self::BrazilianPortuguese => "pt-BR",
+        }
+    }
+}
+
 pub(super) fn parse_search(value: &str) -> Option<SearchProvider> {
     match value {
         "google" => Some(SearchProvider::Google),
@@ -181,4 +204,10 @@ pub(super) fn parse_startup(value: &str) -> Option<Startup> {
         "restore" => Some(Startup::Restore),
         _ => None,
     }
+}
+
+pub(super) fn parse_language(value: &str) -> Option<Language> {
+    Language::ALL
+        .into_iter()
+        .find(|language| language.tag() == value)
 }

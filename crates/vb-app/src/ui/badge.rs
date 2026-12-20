@@ -137,7 +137,7 @@ fn status(state: SiteBlockingState) -> Text {
     }
 }
 
-/// "12 anúncios e rastreadores bloqueados nesta página", singular for one.
+/// "12 ads and trackers blocked on this page", singular for one.
 fn hint(blocked: u32, strings: &Strings) -> String {
     let text = if blocked == 1 {
         Text::BlockedOne
@@ -153,14 +153,11 @@ mod tests {
 
     #[test]
     fn hint_uses_singular_only_for_one() {
-        let strings = Strings::load().unwrap();
-        assert_eq!(
-            hint(1, &strings),
-            "1 anúncio ou rastreador bloqueado nesta página"
-        );
+        let strings = Strings::load(vb_storage::Language::English).unwrap();
+        assert_eq!(hint(1, &strings), "1 ad or tracker blocked on this page");
         assert_eq!(
             hint(12, &strings),
-            "12 anúncios e rastreadores bloqueados nesta página"
+            "12 ads and trackers blocked on this page"
         );
     }
 }

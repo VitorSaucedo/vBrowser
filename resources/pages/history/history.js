@@ -25,7 +25,7 @@ async function call(endpoint, method, params = {}) {
 
 const pad = (number) => String(number).padStart(2, "0");
 
-/** "Hoje", "Ontem" or dd/mm/yyyy, in local time. */
+/** "Today", "Yesterday" or the date, in local time and the page's language. */
 function dayLabel(date) {
   const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   const now = new Date();
@@ -37,7 +37,10 @@ function dayLabel(date) {
   if (days === 1) {
     return texts.yesterday;
   }
-  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
+  return texts.dateFormat
+    .replace("YYYY", date.getFullYear())
+    .replace("MM", pad(date.getMonth() + 1))
+    .replace("DD", pad(date.getDate()));
 }
 
 /** The address as a link target if it is a web address, else null. */
