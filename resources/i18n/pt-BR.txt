@@ -168,3 +168,12 @@ find_failed = Não dá para buscar aqui
 find_previous = Anterior (Shift+Enter)
 find_next = Próxima (Enter)
 find_close = Fechar (Esc)
+
+# Formato das datas: YYYY, MM e DD viram ano, mês e dia
+date_format = DD/MM/YYYY
+
+# Idioma (o título fica nos dois idiomas, para ser achado em qualquer um)
+settings_language = Language / Idioma
+language_english = English
+language_portuguese = Português (Brasil)
+settings_language_hint = Vale para o Vbrowser, não para os sites. Páginas do Vbrowser já abertas mudam ao recarregar.

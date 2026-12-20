@@ -1,42 +1,58 @@
-# Registro de mudanças
+# Changelog
 
-Todas as mudanças relevantes do Vbrowser ficam registradas aqui. O formato segue o
-[Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e as versões seguem o
-[Versionamento Semântico](https://semver.org/lang/pt-BR/). Enquanto o projeto for
-experimental, as versões ficam em `0.x.y`.
+**English** · [Português (Brasil)](CHANGELOG.pt-BR.md)
+
+Every relevant change to Vbrowser is recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/). While the project is experimental, versions stay
+at `0.x.y`.
+
+## [0.1.1] - 2026-12-20
+
+### Added
+
+- **Interface in English,** with a language choice (English or Brazilian Portuguese) in
+  `vbrowser://settings` that applies without restarting.
+
+### Changed
+
+- **English is now the default language.** Those who already used Vbrowser see it in English
+  after updating: to go back to Portuguese, open the settings (Ctrl+,) and choose
+  "Português (Brasil)" under "Language / Idioma".
+- The README and this changelog are in English, with versions in Brazilian Portuguese.
 
 ## [0.1.0] - 2026-12-17
 
-Primeira versão pública, construída sobre o Servo 0.9.0.
+First public version, built on Servo 0.9.0.
 
-### Adicionado
+### Added
 
-- **Bloqueio de anúncios e rastreadores** ligado por padrão, com as listas EasyList,
-  EasyPrivacy e EasyList Portuguese. As listas se atualizam sozinhas e são verificadas antes
-  de entrar em uso.
-- **Escudo na barra de endereço:** mostra quantos itens foram bloqueados e desliga o
-  bloqueio só no site atual.
-- **Bloqueio de janelas pop-up,** com liberação por site.
-- **Abas:** suspensão das abas paradas para liberar memória, limite de abas ativas,
-  reabertura da última aba fechada, reordenação com o mouse, abertura de links em segundo
-  plano, menu de aba e retomada das abas da última vez (desligada por padrão).
-- **Barra única** com abas e endereço na mesma linha, e sugestões vindas só do histórico e
-  dos favoritos.
-- **Favoritos** (Ctrl+D) e página de favoritos.
-- **Histórico** com busca, que apaga sozinho as visitas com mais de 90 dias e pode ser
-  desligado.
-- **Busca na página** (Ctrl+F), que ignora acentos e maiúsculas.
-- **Temas claro, escuro e igual ao do sistema.**
-- **Zoom por site,** tela cheia e atalhos de teclado.
-- **Configurações** em `vbrowser://settings`: mecanismo de busca (Google ou DuckDuckGo),
-  tema, bloqueio, abas, histórico e listas de bloqueio.
-- **Pedido de senha** dos sites que usam autenticação HTTP, sem guardar o que foi digitado.
-- **Perfil temporário** com `--temporary-profile`.
-- **Pacotes para Linux:** AppImage e pacote do Arch, com atalho no menu de aplicativos.
+- **Ad and tracker blocking** on by default, with the EasyList, EasyPrivacy and EasyList
+  Portuguese lists. The lists update themselves and are verified before being used.
+- **A shield in the address bar:** shows how many items were blocked and turns blocking off
+  for the current site only.
+- **Pop-up window blocking,** with permission per site.
+- **Tabs:** idle tabs suspended to free memory, a limit on active tabs, reopening the last
+  closed tab, reordering with the mouse, opening links in the background, a tab menu and
+  restoring the tabs from last time (off by default).
+- **A single bar** with tabs and address on the same line, and suggestions that come only
+  from history and bookmarks.
+- **Bookmarks** (Ctrl+D) and a bookmarks page.
+- **History** with search, which deletes visits older than 90 days by itself and can be
+  turned off.
+- **Find in page** (Ctrl+F), which ignores accents and case.
+- **Light and dark themes, or the same as the system.**
+- **Zoom per site,** full screen and keyboard shortcuts.
+- **Settings** at `vbrowser://settings`: search engine (Google or DuckDuckGo), theme,
+  blocking, tabs, history and blocking lists.
+- **Password prompt** for sites that use HTTP authentication, without keeping what is typed.
+- **Temporary profile** with `--temporary-profile`.
+- **Linux packages:** an AppImage and an Arch package, with an applications menu entry.
 
-### Limitações conhecidas
+### Known limitations
 
-Vídeo e áudio não tocam, downloads não funcionam e sites complexos podem falhar. A lista
-completa está na seção [Limitações](README.md#limitações) do README.
+Video and audio do not play, downloads do not work and complex sites may fail. The full list
+is in the README's [Limitations](README.md#limitations) section.
 
+[0.1.1]: https://github.com/VitorSaucedo/vBrowser/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/VitorSaucedo/vBrowser/releases/tag/v0.1.0

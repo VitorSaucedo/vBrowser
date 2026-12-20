@@ -1,233 +1,240 @@
 <p align="center">
-  <img src="packaging/linux/vbrowser.svg" width="88" alt="Símbolo do Vbrowser: um V branco num círculo laranja">
+  <img src="packaging/linux/vbrowser.svg" width="88" alt="Vbrowser's symbol: a white V in an orange circle">
 </p>
 
 <h1 align="center">Vbrowser</h1>
 
 <p align="center">
-  Um navegador leve e privado, feito para computadores simples.<br>
-  Construído sobre o <a href="https://servo.org">Servo</a>, o motor de navegação independente escrito em Rust.
+  A light, private browser made for simple computers.<br>
+  Built on <a href="https://servo.org">Servo</a>, the independent web engine written in Rust.
 </p>
 
 <p align="center">
-  <img src="docs/images/pagina.png" alt="O Vbrowser mostrando o site do Servo, com duas abas na barra e o escudo indicando 2 itens bloqueados">
+  <b>English</b> · <a href="README.pt-BR.md">Português (Brasil)</a>
 </p>
-
-> **Projeto experimental.** O Vbrowser é um projeto pessoal, em fase inicial. Ele já serve
-> para ler, pesquisar e navegar em boa parte da web, mas ainda **não substitui** o
-> Firefox, o Chrome ou o Edge. Leia a seção [Limitações](#limitações) antes de instalar.
-
-## O que é
-
-O Vbrowser é um navegador de computador pensado para três coisas, nesta ordem:
-
-1. **Ser leve.** Ele precisa rodar bem num PC com 4 GB de memória e processador de dois
-   núcleos, o tipo de máquina em que os navegadores comuns ficam lentos.
-2. **Respeitar sua privacidade.** Anúncios e rastreadores já vêm bloqueados. Não há
-   telemetria nem conta para criar, e nada do que você faz é enviado para o projeto.
-3. **Ser simples.** O que você precisa já vem embutido e pode ser ligado ou desligado.
-   Não há extensões nem loja de extensões para gerenciar.
-
-Por baixo, ele usa o **Servo**, um motor de navegação independente: não é o Chromium
-(usado pelo Chrome, Edge, Brave e Opera) nem o Gecko (usado pelo Firefox). O Servo é
-mantido como projeto aberto pela Linux Foundation Europe.
-
-## Para quem é
-
-- Quem tem um **computador mais antigo ou modesto** e quer navegar sem travar a máquina.
-- Quem quer **privacidade por padrão**, sem ter de instalar e configurar bloqueadores.
-- Quem prefere uma ferramenta **pequena e direta**, com poucas opções, todas claras.
-- Quem tem **curiosidade sobre o Servo** e quer acompanhar um navegador feito com ele.
-
-Ainda **não é** para quem depende de vídeo e música no navegador (YouTube, Netflix,
-Spotify), de downloads ou de sites muito complexos. Veja as [limitações](#limitações).
-
-## Filosofia
-
-- **Menos é mais.** Cada recurso novo precisa justificar o quanto custa em memória. Na
-  dúvida, ele começa desligado.
-- **Seus dados ficam no seu computador.** Histórico, favoritos e configurações são
-  guardados só na sua máquina. As sugestões da barra de endereço vêm do seu histórico e dos
-  seus favoritos: o que você digita não vai para nenhum servidor antes de você abrir a página.
-- **O único acesso que o navegador faz por conta própria** é baixar as listas de bloqueio
-  atualizadas direto dos autores (easylist.to). Esse acesso não envia nenhum dado seu e pode
-  ser desligado.
-- **Honestidade sobre o que não funciona.** Quando o motor ainda não sabe fazer algo, o
-  Vbrowser diz isso em vez de esconder com remendos.
-- **Em português.** A interface é em português do Brasil desde o primeiro dia.
-
-## O que ele já faz
 
 <p align="center">
-  <img src="docs/images/nova-aba-temas.png" alt="A página de nova aba do Vbrowser no tema claro e no tema escuro, lado a lado">
+  <img src="docs/images/page.png" alt="Vbrowser showing Servo's website, with two tabs in the bar and the shield reporting 2 blocked items">
 </p>
 
-### Privacidade e bloqueio
+> **Experimental project.** Vbrowser is a personal project at an early stage. It is already
+> good for reading, searching and browsing much of the web, but it does **not replace**
+> Firefox, Chrome or Edge yet. Read [Limitations](#limitations) before installing it.
 
-- **Anúncios e rastreadores bloqueados** desde a primeira abertura, com as listas EasyList,
-  EasyPrivacy e EasyList Portuguese.
-- **Escudo na barra de endereço:** mostra quantos itens foram bloqueados na página. Um
-  clique desliga o bloqueio só naquele site, se algo deixar de funcionar.
-- **Listas sempre em dia:** elas se atualizam sozinhas a cada poucos dias, por conexão
-  segura e com verificação, antes de substituir as que estão em uso.
-- **Janelas pop-up bloqueadas,** a não ser que você tenha acabado de clicar na página ou que
-  tenha liberado o site.
-- **Histórico sob seu controle:** visitas com mais de 90 dias são apagadas sozinhas, e o
-  histórico pode ser desligado ou apagado de uma vez.
-- **Perfil temporário:** com `--temporary-profile`, o navegador abre sem guardar nada.
+## What it is
 
-### Leveza
+Vbrowser is a desktop browser designed for three things, in this order:
 
-- **Abas paradas dormem.** Uma aba sem uso há 20 minutos é suspensa e libera a memória. Ela
-  volta ao ser clicada. Também há um limite de abas ativas ao mesmo tempo (6 por padrão).
-  Os dois valores podem ser ajustados.
-- **Bloquear também economiza.** Em portais de notícias cheios de anúncios, oito abas
-  abertas usaram menos da metade da memória com o bloqueio ligado (cerca de 2 GB em vez de
-  4,5 GB, em medição do projeto).
-- **Sem processos extras.** Não há extensões, sincronização nem serviços rodando em segundo
-  plano.
+1. **Being light.** It has to run well on a PC with 4 GB of memory and a dual-core
+   processor, the kind of machine where common browsers get slow.
+2. **Respecting your privacy.** Ads and trackers are blocked from the start. There is no
+   telemetry and no account to create, and nothing you do is sent to the project.
+3. **Being simple.** What you need is built in and can be turned on or off. There are no
+   extensions and no extension store to manage.
 
-### Navegação do dia a dia
+Underneath, it uses **Servo**, an independent web engine: it is neither Chromium (used by
+Chrome, Edge, Brave and Opera) nor Gecko (used by Firefox). Servo is an open project hosted
+by Linux Foundation Europe.
+
+## Who it is for
+
+- People with an **older or modest computer** who want to browse without choking it.
+- People who want **privacy by default**, without installing and configuring blockers.
+- People who prefer a **small, direct** tool, with few options, all of them clear.
+- People who are **curious about Servo** and want to follow a browser built with it.
+
+It is **not yet for** anyone who depends on video and music in the browser (YouTube, Netflix,
+Spotify), on downloads or on very complex sites. See the [limitations](#limitations).
+
+## Philosophy
+
+- **Less is more.** Every new feature has to justify what it costs in memory. When in doubt,
+  it starts turned off.
+- **Your data stays on your computer.** History, bookmarks and settings are kept only on your
+  machine. Address bar suggestions come from your own history and bookmarks: what you type
+  goes to no server before you open the page.
+- **The only connection the browser makes on its own** is to download updated blocking lists
+  straight from their authors (easylist.to). It sends none of your data and can be turned off.
+- **Honesty about what does not work.** When the engine cannot do something yet, Vbrowser
+  says so instead of hiding it behind workarounds.
+- **In your language.** The interface is in English, with Brazilian Portuguese one click away
+  in the settings.
+
+## What it already does
 
 <p align="center">
-  <img src="docs/images/busca.png" alt="A busca na página aberta no canto superior direito, mostrando 2 de 5 ocorrências da palavra servidor numa página da Wikipédia">
+  <img src="docs/images/new-tab-themes.png" alt="Vbrowser's new tab page in the light and dark themes, side by side">
 </p>
 
-- **Barra única e compacta:** abas e endereço na mesma linha, deixando mais espaço para a
-  página.
-- **Busca na página** (Ctrl+F), que ignora acentos e maiúsculas: "acao" encontra "ação".
-- **Favoritos** com a estrela da barra ou Ctrl+D, e uma página para organizá-los.
-- **Sugestões ao digitar,** vindas do seu histórico e dos seus favoritos.
-- **Tema claro, escuro ou igual ao do sistema.** No tema escuro, os sites que têm versão
-  escura também a usam.
-- **Zoom por site:** o zoom escolhido para um site é lembrado.
-- **Abas:** reabrir a última fechada (Ctrl+Shift+T), arrastar para reordenar, abrir links
-  em segundo plano com o botão do meio, e voltar às abas da última vez, se você quiser.
-- **Busca pelo Google ou pelo DuckDuckGo,** à sua escolha.
+### Privacy and blocking
+
+- **Ads and trackers blocked** from the first launch, with the EasyList, EasyPrivacy and
+  EasyList Portuguese lists.
+- **A shield in the address bar** shows how many items were blocked on the page. One click
+  turns blocking off for that site only, if something stops working.
+- **Lists always up to date:** they update themselves every few days, over a secure
+  connection and with verification, before replacing the ones in use.
+- **Pop-up windows blocked,** unless you have just clicked on the page or have allowed the
+  site.
+- **History under your control:** visits older than 90 days are deleted automatically, and
+  the history can be turned off or cleared at once.
+- **Temporary profile:** with `--temporary-profile`, the browser opens and keeps nothing.
+
+### Lightness
+
+- **Idle tabs sleep.** A tab unused for 20 minutes is suspended and frees its memory. It
+  comes back when clicked. There is also a limit on tabs active at the same time (6 by
+  default). Both values can be changed.
+- **Blocking saves memory too.** On news sites full of ads, eight open tabs used less than
+  half the memory with blocking on (about 2 GB instead of 4.5 GB, as measured by the
+  project).
+- **No extra processes.** There are no extensions, no sync and no services running in the
+  background.
+
+### Everyday browsing
 
 <p align="center">
-  <img src="docs/images/configuracoes.png" width="720" alt="A página de configurações do Vbrowser, com as seções Busca e Aparência">
+  <img src="docs/images/find-in-page.png" alt="Find in page open in the top right corner, showing match 2 of 5 for the word server on a Wikipedia page">
 </p>
 
-### Atalhos
+- **A single, compact bar:** tabs and address on the same line, leaving more room for the
+  page.
+- **Find in page** (Ctrl+F), which ignores accents and case: "cafe" finds "Café".
+- **Bookmarks** with the star in the bar or Ctrl+D, and a page to organize them.
+- **Suggestions while you type,** from your own history and bookmarks.
+- **Light theme, dark theme, or the same as the system.** In the dark theme, sites that have
+  a dark version use it too.
+- **Zoom per site:** the zoom you choose for a site is remembered.
+- **Tabs:** reopen the last one closed (Ctrl+Shift+T), drag to reorder, open links in the
+  background with the middle button, and go back to the tabs from last time, if you want.
+- **Search with Google or DuckDuckGo,** as you choose.
+- **English or Brazilian Portuguese,** switched in the settings without restarting.
 
-| Atalho | Ação |
+<p align="center">
+  <img src="docs/images/settings.png" width="720" alt="Vbrowser's settings page, with the Language, Search and Appearance sections">
+</p>
+
+### Shortcuts
+
+| Shortcut | Action |
 |---|---|
-| Ctrl+T / Ctrl+W | Nova aba / fechar aba |
-| Ctrl+Shift+T | Reabrir a última aba fechada |
-| Ctrl+Tab / Ctrl+Shift+Tab | Próxima aba / aba anterior |
-| Ctrl+1 … Ctrl+8, Ctrl+9 | Ir para a aba pelo número / para a última |
-| Ctrl+L | Ir para a barra de endereço |
-| Ctrl+F, F3 | Buscar na página / próxima ocorrência |
-| Ctrl+D | Adicionar ou remover dos favoritos |
-| Ctrl+Shift+O / Ctrl+H | Favoritos / histórico |
-| Ctrl+, | Configurações |
-| F5 ou Ctrl+R / Esc | Recarregar / parar o carregamento |
-| Alt+← / Alt+→ | Voltar / avançar |
-| Ctrl+= / Ctrl+- / Ctrl+0 | Aumentar / diminuir / restaurar o zoom |
-| F11 | Tela cheia |
+| Ctrl+T / Ctrl+W | New tab / close tab |
+| Ctrl+Shift+T | Reopen the last closed tab |
+| Ctrl+Tab / Ctrl+Shift+Tab | Next tab / previous tab |
+| Ctrl+1 … Ctrl+8, Ctrl+9 | Go to a tab by number / to the last one |
+| Ctrl+L | Go to the address bar |
+| Ctrl+F, F3 | Find in page / next match |
+| Ctrl+D | Add to or remove from bookmarks |
+| Ctrl+Shift+O / Ctrl+H | Bookmarks / history |
+| Ctrl+, | Settings |
+| F5 or Ctrl+R / Esc | Reload / stop loading |
+| Alt+← / Alt+→ | Back / forward |
+| Ctrl+= / Ctrl+- / Ctrl+0 | Zoom in / zoom out / reset zoom |
+| F11 | Full screen |
 
-## Limitações
+## Limitations
 
-O Vbrowser depende do Servo, e o Servo ainda está em desenvolvimento. Muita coisa que os
-navegadores grandes fazem ainda não existe nele, e o Vbrowser não tenta esconder isso.
+Vbrowser depends on Servo, and Servo is still under development. Much of what the big
+browsers do does not exist in it yet, and Vbrowser does not try to hide that.
 
-### Ainda não funciona
+### Does not work yet
 
-- **Vídeo e áudio.** Nenhum vídeo ou som toca por enquanto: nem YouTube, nem Netflix, nem
-  Spotify, nem players embutidos em outros sites. A mídia no Servo depende do GStreamer, que
-  o Vbrowser deixa de fora por enquanto. Mesmo com ele, o YouTube precisaria de recursos
-  que o Servo ainda não implementa, por isso a decisão foi esperar o motor avançar.
-- **Conteúdo protegido (DRM),** como o de serviços de streaming pagos. Não está nos planos.
-- **Downloads.** Clicar num link para um arquivo (um `.zip`, um instalador) não faz nada
-  visível. Por enquanto, copie o link e baixe com outro programa.
-- **Gráficos 3D (WebGL),** usados por alguns mapas, jogos e editores online. Esse recurso
-  foi desligado de propósito, para economizar memória.
-- **Câmera, microfone, localização e notificações.** Os sites que pedem essas permissões
-  recebem um "não".
-- **Senhas.** O navegador não guarda nem preenche senhas.
-- **Extensões e sincronização entre computadores.** Ficam de fora de propósito.
+- **Video and audio.** No video or sound plays for now: not YouTube, not Netflix, not
+  Spotify, not players embedded in other sites. Media in Servo depends on GStreamer, which
+  Vbrowser leaves out for now. Even with it, YouTube would need features that Servo does not
+  implement yet, so the decision was to wait for the engine to move forward.
+- **Protected content (DRM),** such as paid streaming services. It is not planned.
+- **Downloads.** Clicking a link to a file (a `.zip`, an installer) does nothing visible. For
+  now, copy the link and download it with another program.
+- **3D graphics (WebGL),** used by some maps, games and online editors. This feature was
+  turned off on purpose, to save memory.
+- **Camera, microphone, location and notifications.** Sites that ask for these permissions
+  get a "no".
+- **Passwords.** The browser neither keeps nor fills in passwords.
+- **Extensions and sync between computers.** Left out on purpose.
 
-### Pode falhar
+### May fail
 
-- **Sites complexos** (redes sociais, lojas grandes, bancos, ferramentas de escritório
-  online) podem carregar pela metade, ficar com a aparência quebrada ou não carregar. Sites
-  de leitura, como enciclopédias, blogs, documentação e notícias, costumam funcionar bem.
-- **Ícones** de alguns sites aparecem como quadrados.
-- **Páginas de erro** do motor (sem conexão, endereço inexistente) ainda aparecem em inglês.
+- **Complex sites** (social networks, large stores, banks, online office tools) may load
+  halfway, look broken or not load at all. Sites for reading, such as encyclopedias, blogs,
+  documentation and news, usually work well.
+- **Icons** on some sites appear as squares.
+- **The engine's error pages** (no connection, address not found) are always in English, even
+  with the interface in Portuguese.
+- **The language setting does not reach sites.** The engine tells them your system's
+  language, whatever language Vbrowser's interface is in.
 
-### Dependência do Servo
+### Depending on Servo
 
-O Vbrowser usa uma versão fixa do Servo (hoje, a 0.9.0) e só a atualiza com cuidado, uma
-versão de cada vez, testando tudo. Isso quer dizer que:
+Vbrowser uses a fixed version of Servo (today, 0.9.0) and updates it only with care, one
+version at a time, testing everything. This means that:
 
-- **muitas melhorias chegam quando o Servo avança,** não quando o Vbrowser quer. Vídeo,
-  downloads e compatibilidade com mais sites são exemplos;
-- a cada nova versão do Servo, o Vbrowser revisa o que pode ganhar, e a lista acima tende a
-  diminuir com o tempo;
-- se um site não funciona, quase sempre o motivo está no motor. Vale relatar ao próprio
-  [Servo](https://github.com/servo/servo/issues).
+- **many improvements arrive when Servo moves forward,** not when Vbrowser wants them. Video,
+  downloads and compatibility with more sites are examples;
+- with each new Servo version, Vbrowser reviews what it can gain, and the list above tends to
+  shrink over time;
+- if a site does not work, the reason is almost always in the engine. It is worth reporting
+  to [Servo](https://github.com/servo/servo/issues) itself.
 
-## Plataformas
+## Platforms
 
-- **Linux:** é onde o Vbrowser é desenvolvido (Arch Linux). O AppImage foi testado no Arch,
-  no Ubuntu 22.04 e no Debian 12, e deve rodar em qualquer distribuição com glibc 2.35 ou
-  mais nova: Linux Mint 21 ou mais novo, Ubuntu 22.04 ou mais novo, Debian 12 ou mais novo,
-  Fedora.
-- **Windows:** previsto, mas ainda não testado.
-- **macOS:** opcional. Android e iOS estão fora do escopo.
+- **Linux:** where Vbrowser is developed (Arch Linux). The AppImage was tested on Arch,
+  Ubuntu 22.04 and Debian 12, and should run on any distribution with glibc 2.35 or newer:
+  Linux Mint 21 or newer, Ubuntu 22.04 or newer, Debian 12 or newer, Fedora.
+- **Windows:** planned, but not tested yet.
+- **macOS:** optional. Android and iOS are out of scope.
 
-## Como instalar
+## Installing
 
-Os arquivos ficam na página de [versões (releases)](https://github.com/VitorSaucedo/vBrowser/releases).
-Escolha um deles:
+The files are on the [releases](https://github.com/VitorSaucedo/vBrowser/releases) page.
+Choose one of them:
 
-**Qualquer distribuição Linux (AppImage).** Baixe `Vbrowser-0.1.0-x86_64.AppImage`, dê
-permissão de execução e abra:
-
-```bash
-chmod +x Vbrowser-0.1.0-x86_64.AppImage
-./Vbrowser-0.1.0-x86_64.AppImage
-```
-
-Se quiser que ele apareça no menu de aplicativos, use um gerenciador de AppImages, como o
-Gear Lever.
-
-**Arch Linux e derivados.** Baixe `vbrowser-0.1.0-1-x86_64.pkg.tar.zst` e instale com:
+**Any Linux distribution (AppImage).** Download `Vbrowser-0.1.1-x86_64.AppImage`, make it
+executable and open it:
 
 ```bash
-sudo pacman -U vbrowser-0.1.0-1-x86_64.pkg.tar.zst
+chmod +x Vbrowser-0.1.1-x86_64.AppImage
+./Vbrowser-0.1.1-x86_64.AppImage
 ```
 
-O Vbrowser aparece no menu de aplicativos. Também dá para montar o pacote a partir do
-código, com o `PKGBUILD` em `packaging/arch/`.
+To have it in the applications menu, use an AppImage manager, such as Gear Lever.
 
-### Compilar a partir do código
+**Arch Linux and derivatives.** Download `vbrowser-0.1.1-1-x86_64.pkg.tar.zst` and install
+it with:
 
-Para quem quer mexer no código:
+```bash
+sudo pacman -U vbrowser-0.1.1-1-x86_64.pkg.tar.zst
+```
 
-1. Instale o [Rust](https://rustup.rs) e as dependências de sistema do Servo para a sua
-   distribuição (veja o [guia do Servo](https://book.servo.org)).
-2. Baixe este repositório e, dentro dele, rode:
+Vbrowser appears in the applications menu. You can also build the package from source, with
+the `PKGBUILD` in `packaging/arch/`.
+
+### Building from source
+
+For those who want to work on the code:
+
+1. Install [Rust](https://rustup.rs) and Servo's system dependencies for your distribution
+   (see [Servo's guide](https://book.servo.org)).
+2. Download this repository and, inside it, run:
 
    ```bash
    cargo run --release -p vb-app
    ```
 
-A primeira compilação demora bastante (dezenas de minutos) e ocupa vários GB, porque o
-Servo inteiro é compilado junto. As seguintes são rápidas. O AppImage é montado com
-`packaging/appimage/build.sh`, que usa o podman.
+The first build takes long (tens of minutes) and several GB, because all of Servo is compiled
+along with it. The next ones are quick. The AppImage is built with
+`packaging/appimage/build.sh`, which uses podman.
 
-## Licença
+The interface texts are in `resources/i18n/`, one file per language.
 
-O Vbrowser é software livre, distribuído sob a [Mozilla Public License 2.0](LICENSE), a
-mesma do Servo. Você pode usar, estudar, modificar e redistribuir o código. Quem distribuir
-versões modificadas dos arquivos do Vbrowser precisa manter esses arquivos abertos, sob a
-mesma licença.
+## License
 
-O Vbrowser inclui material de terceiros, cada um com sua própria licença:
+Vbrowser is free software, distributed under the [Mozilla Public License 2.0](LICENSE), the
+same as Servo's. You may use, study, modify and redistribute the code. Anyone distributing
+modified versions of Vbrowser's files must keep those files open, under the same license.
 
-- as listas de bloqueio EasyList, EasyPrivacy e EasyList Portuguese (GPL-3.0 ou
-  CC BY-SA 3.0);
-- as fontes Inter e Space Grotesk (SIL Open Font License, em `resources/fonts/`);
-- o motor Servo (MPL-2.0).
+Vbrowser includes third-party material, each with its own license:
+
+- the EasyList, EasyPrivacy and EasyList Portuguese blocking lists (GPL-3.0 or CC BY-SA 3.0);
+- the Inter and Space Grotesk fonts (SIL Open Font License, in `resources/fonts/`);
+- the Servo engine (MPL-2.0).

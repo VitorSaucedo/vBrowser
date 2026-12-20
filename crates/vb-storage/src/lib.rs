@@ -23,7 +23,7 @@ pub use profile::{Os, Profile, ProfileError};
 pub use session::SessionTab;
 pub use settings::{
     AddressSuggestions, Appearance, Blocking, FilterUpdates, HistoryRecording, IdleMinutes,
-    LiveTabs, SearchProvider, SettingError, Settings, Startup,
+    Language, LiveTabs, SearchProvider, SettingError, Settings, Startup,
 };
 pub use sites::Site;
 pub use suggestions::VisitedPage;

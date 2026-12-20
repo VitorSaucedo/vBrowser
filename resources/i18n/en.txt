@@ -1,0 +1,180 @@
+# Vbrowser interface texts (English, the default language).
+# Format: key = text. Lines starting with # are comments.
+# Every key here must also be in the other language files.
+
+back = Back
+forward = Forward
+reload = Reload
+address_hint = Search or type an address
+loading = Loading…
+new_tab = New tab
+close_tab = Close tab
+untitled = Untitled
+
+# New tab page (vbrowser://newtab)
+search = Search
+search_hint_google = Search Google
+search_hint_duckduckgo = Search DuckDuckGo
+greeting_morning = Good morning
+greeting_afternoon = Good afternoon
+greeting_evening = Good evening
+
+# Ad and tracker blocking (the number comes before the text)
+blocked_one = ad or tracker blocked on this page
+blocked_many = ads and trackers blocked on this page
+
+# Blocking per site (the shield's menu in the address bar)
+site_blocking_on = Ads and trackers are blocked on this site.
+site_blocking_off_here = Blocking is off on this site.
+site_blocking_off_everywhere = Blocking is off on every site, in the settings.
+site_blocking_turn_off = Turn off blocking on this site
+site_blocking_turn_on = Turn on blocking on this site
+
+# Settings page (vbrowser://settings)
+settings = Settings
+settings_search = Search
+settings_search_engine = Search engine
+engine_google = Google
+engine_duckduckgo = DuckDuckGo
+settings_privacy = Privacy
+settings_blocking = Block ads and trackers
+settings_blocking_hint = Applies to pages loaded after the change.
+settings_tabs = Tabs
+settings_suspend_after = Suspend idle tabs after (minutes, 1 to 1440)
+settings_max_live_tabs = Most active tabs (1 to 50)
+settings_tabs_hint = Suspended tabs free memory and reload when you go back to them.
+settings_saved = Setting saved.
+settings_invalid = Invalid value: the previous setting was kept.
+settings_save_failed = The setting could not be saved.
+settings_load_failed = The settings could not be loaded.
+settings_history = Keep browsing history
+settings_history_hint = Turning this off does not delete what is already kept. Visits older than 90 days are deleted automatically.
+settings_site_exceptions = Sites with blocking turned off
+settings_site_exceptions_empty = No sites.
+settings_site_exceptions_hint = To turn off blocking on a site, click the shield in the address bar.
+settings_site_exception_remove = Turn on blocking
+settings_filters = Blocking lists
+settings_filter_updates = Update the lists automatically
+settings_filter_updates_hint = Every few days, Vbrowser gets new versions of the lists straight from their authors (easylist.to). It is the only connection the browser makes on its own, and none of your data is sent.
+settings_filter_update_now = Update now
+settings_filter_checking = Checking…
+settings_filter_version = version
+settings_filter_checked = checked on
+settings_filter_never = not checked yet
+settings_filter_updated = updated just now
+settings_filter_unchanged = already up to date
+settings_filter_failed = could not update; trying again in one hour
+settings_filter_bundled = In use: the lists that came with the browser.
+settings_filter_downloaded = In use: the downloaded lists.
+settings_filter_unavailable = Temporary profile: the lists that came with the browser stay in use.
+
+# History page (vbrowser://history)
+history = History
+history_search = Search history
+history_empty = No pages in the history.
+history_no_results = Nothing found.
+history_today = Today
+history_yesterday = Yesterday
+history_delete = Remove from history
+history_clear = Clear all history
+history_clear_confirm = Clear all history? This cannot be undone.
+history_clear_yes = Clear all
+history_cancel = Cancel
+history_more = Load more
+history_load_failed = The history could not be loaded.
+history_action_failed = The action could not be completed.
+
+# Page controls (dialogs, right-click menu, file uploads)
+dialog_title = Message from the page
+dialog_ok = OK
+dialog_cancel = Cancel
+menu_copy_link = Copy link address
+menu_open_link_in_new_tab = Open link in new tab
+menu_copy_image_link = Copy image address
+menu_open_image_in_new_tab = Open image in new tab
+menu_cut = Cut
+menu_copy = Copy
+menu_paste = Paste
+menu_select_all = Select all
+file_picker_title = Choose a file to upload
+file_picker_filter = Files the page accepts
+color_picker_title = Choose a color
+
+# Appearance (light or dark theme)
+settings_appearance = Appearance
+settings_appearance_theme = Theme
+appearance_system = Same as the system
+appearance_light = Light
+appearance_dark = Dark
+settings_appearance_hint = Applies to Vbrowser and to sites that have a light and a dark version.
+
+# Stopping a load, and zoom
+stop = Stop
+reset_zoom = Back to normal size (100%)
+
+# Sites that ask for a username and password (HTTP authentication)
+credentials_site = This site asks for a username and password:
+credentials_proxy = The proxy asks for a username and password:
+credentials_username = Username
+credentials_password = Password
+credentials_not_kept = Vbrowser does not keep what you type here.
+credentials_sign_in = Sign in
+
+# Blocked pop-ups
+popups_blocked = Pop-ups blocked on this page
+popups_why = The page tried to open windows without a click from you.
+popups_allow = Allow pop-ups on this site until the browser closes
+popups_allowed_here = Pop-ups allowed on this site until the browser closes
+popups_block_again = Block pop-ups again
+
+# Tab menu
+tab_reload = Reload
+tab_duplicate = Duplicate tab
+tab_close_others = Close other tabs
+tab_close_right = Close tabs to the right
+tab_reopen_closed = Reopen closed tab
+tab_playing = Playing sound
+
+# At startup: restoring the session
+settings_startup = When Vbrowser opens
+startup_new_tab = Show a new tab
+startup_restore = Continue where I left off
+settings_startup_hint = The tabs from last time come back suspended: only the active one loads. Each tab's back and forward history does not come back.
+
+# Bookmarks (the star in the address bar and vbrowser://bookmarks)
+bookmark_add = Add to bookmarks (Ctrl+D)
+bookmark_remove = Remove from bookmarks (Ctrl+D)
+bookmarks = Bookmarks
+bookmarks_search = Search bookmarks
+bookmarks_empty = No bookmarks yet. Click the star in the address bar, or press Ctrl+D, to keep a page.
+bookmarks_no_results = Nothing found.
+bookmarks_name = Bookmark name
+bookmarks_rename = Rename
+bookmarks_save = Save
+bookmarks_cancel = Cancel
+bookmarks_delete = Remove from bookmarks
+bookmarks_load_failed = The bookmarks could not be loaded.
+bookmarks_action_failed = The action could not be completed.
+
+# Address bar suggestions
+suggest_open_address = Open address
+settings_suggestions = Suggest pages while I type in the address bar
+settings_suggestions_hint = Suggestions come only from your bookmarks and history, kept on this computer. Nothing you type is sent before you open it.
+
+# Find in page (Ctrl+F); the count reads "3 of 12"
+find_hint = Find in page
+find_of = of
+find_none = Nothing found
+find_failed = Cannot search here
+find_previous = Previous (Shift+Enter)
+find_next = Next (Enter)
+find_close = Close (Esc)
+
+# Date format: YYYY, MM and DD become the year, month and day
+date_format = YYYY-MM-DD
+
+# Language (the heading is in both languages, to be found from either)
+settings_language = Language / Idioma
+language_english = English
+language_portuguese = Português (Brasil)
+settings_language_hint = Applies to Vbrowser, not to sites. Vbrowser pages already open change when reloaded.

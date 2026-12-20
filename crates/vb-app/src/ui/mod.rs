@@ -25,7 +25,7 @@ use vb_engine::{
     ControlAnswer, ControlChange, ControlId, PageCompositor, PageCursor, PageId, PageRect,
     PageState, SearchEngine, SurfaceSize,
 };
-use vb_storage::{Blocking, Site, ZoomPercent};
+use vb_storage::{Blocking, Language, Site, ZoomPercent};
 use vb_tabs::TabId;
 use vb_theme::METRICS;
 use winit::event::WindowEvent;
@@ -274,6 +274,16 @@ impl Ui {
     /// Follows a page control shown or withdrawn by the engine.
     pub(crate) fn apply_control(&mut self, change: ControlChange) {
         self.controls.apply(change);
+    }
+
+    /// Shows the interface texts of `strings` from the next frame on.
+    pub(crate) fn set_strings(&mut self, strings: Strings) {
+        self.strings = strings;
+    }
+
+    /// The language of the interface.
+    pub(crate) fn language(&self) -> Language {
+        self.strings.language()
     }
 
     /// Text in the interface language.

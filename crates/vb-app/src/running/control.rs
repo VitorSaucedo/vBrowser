@@ -7,7 +7,7 @@ use vb_engine::{
     ControlAnswer, ControlChange, ControlKind, EngineEvent, LoadState, PageControl, PageState,
     WebAddress,
 };
-use vb_storage::{Appearance, Blocking};
+use vb_storage::{Appearance, Blocking, Language};
 use vb_tabs::TabId;
 use vb_theme::Scheme;
 
@@ -15,7 +15,7 @@ use super::{APP_NAME, Running};
 use crate::appearance;
 use crate::file_picker;
 use crate::history;
-use crate::i18n::Text;
+use crate::i18n::{Strings, Text};
 use crate::pages;
 use crate::shortcuts::{self, Command};
 use crate::site_exceptions;
@@ -315,6 +315,21 @@ impl Running {
             tracing::debug!(?choice, system = ?self.system_scheme, ?scheme, "color scheme changed");
             self.scheme = scheme;
             self.window.request_redraw();
+        }
+    }
+
+    /// Shows the interface in `language`. The internal pages follow the
+    /// setting by themselves, as they load.
+    pub(super) fn apply_language(&mut self, language: Language) {
+        if language == self.ui.language() {
+            return;
+        }
+        match Strings::load(language) {
+            Ok(strings) => {
+                self.ui.set_strings(strings);
+                self.window.request_redraw();
+            }
+            Err(error) => tracing::error!(%error, "could not change the language"),
         }
     }
 

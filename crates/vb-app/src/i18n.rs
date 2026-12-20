@@ -3,8 +3,10 @@
 use std::collections::HashMap;
 
 use anyhow::{Context as _, bail};
+use vb_storage::Language;
 
-/// The Brazilian Portuguese strings, embedded in the binary.
+/// The language files, embedded in the binary.
+const EN: &str = include_str!("../../../resources/i18n/en.txt");
 const PT_BR: &str = include_str!("../../../resources/i18n/pt-BR.txt");
 
 mod text;
@@ -13,17 +15,31 @@ pub(crate) use self::text::Text;
 
 /// A complete set of UI strings for one language.
 #[derive(Debug)]
-pub(crate) struct Strings(HashMap<Text, String>);
+pub(crate) struct Strings {
+    language: Language,
+    texts: HashMap<Text, String>,
+}
 
 impl Strings {
-    /// The strings for the interface language.
-    pub(crate) fn load() -> anyhow::Result<Self> {
-        Self::parse(PT_BR).context("invalid pt-BR strings file")
+    /// The strings of `language`.
+    pub(crate) fn load(language: Language) -> anyhow::Result<Self> {
+        let source = match language {
+            Language::English => EN,
+            Language::BrazilianPortuguese => PT_BR,
+        };
+        let texts = Self::parse(source)
+            .with_context(|| format!("invalid {} strings file", language.tag()))?;
+        Ok(Self { language, texts })
+    }
+
+    /// The language the strings are in.
+    pub(crate) fn language(&self) -> Language {
+        self.language
     }
 
     /// Parses `key = text` lines; blank lines and `#` comments are skipped.
     /// Unknown, repeated or missing keys are errors, so typos never reach the UI.
-    fn parse(source: &str) -> anyhow::Result<Self> {
+    fn parse(source: &str) -> anyhow::Result<HashMap<Text, String>> {
         let mut values = HashMap::new();
         for (index, line) in source.lines().enumerate() {
             let line = line.trim();
@@ -45,18 +61,22 @@ impl Strings {
         if let Some(missing) = Text::ALL.iter().find(|text| !values.contains_key(text)) {
             bail!("missing key `{}`", missing.key());
         }
-        Ok(Self(values))
+        Ok(values)
     }
 
-    /// The text for a key as written in the strings file, for page templates.
+    /// The text for a key as written in the strings file, for page templates,
+    /// or the language's tag for `lang`.
     pub(crate) fn lookup(&self, key: &str) -> Option<&str> {
+        if key == "lang" {
+            return Some(self.language.tag());
+        }
         Text::from_key(key).map(|text| self.get(text))
     }
 
     /// The text for `id`.
     pub(crate) fn get(&self, id: Text) -> &str {
         // `parse` rejects files that miss any key, so every `Text` is present.
-        self.0.get(&id).map_or("", String::as_str)
+        self.texts.get(&id).map_or("", String::as_str)
     }
 }
 
@@ -73,26 +93,43 @@ mod tests {
     }
 
     #[test]
-    fn shipped_pt_br_is_complete() {
-        let strings = Strings::load().unwrap();
-        assert_eq!(strings.get(Text::Back), "Voltar");
-        assert_eq!(
-            strings.get(Text::AddressHint),
-            "Pesquisar ou digitar endereço"
-        );
+    fn shipped_languages_are_complete() {
+        for (language, back, tag) in [
+            (Language::English, "Back", "en"),
+            (Language::BrazilianPortuguese, "Voltar", "pt-BR"),
+        ] {
+            let strings = Strings::load(language).unwrap();
+            assert_eq!(strings.language(), language);
+            assert_eq!(strings.get(Text::Back), back);
+            assert_eq!(strings.lookup("lang"), Some(tag));
+            for text in Text::ALL {
+                assert!(!strings.get(*text).is_empty(), "{tag}: {}", text.key());
+            }
+        }
+    }
+
+    #[test]
+    fn date_formats_name_each_part_once() {
+        for language in Language::ALL {
+            let strings = Strings::load(language).unwrap();
+            for part in ["YYYY", "MM", "DD"] {
+                let format = strings.get(Text::DateFormat);
+                assert_eq!(format.matches(part).count(), 1, "{format}");
+            }
+        }
     }
 
     #[test]
     fn comments_blank_lines_and_spaces_are_ignored() {
         let source = format!("# comment\n\n   {}", complete());
         let strings = Strings::parse(&source).unwrap();
-        assert_eq!(strings.get(Text::Forward), "FORWARD");
+        assert_eq!(strings[&Text::Forward], "FORWARD");
     }
 
     #[test]
     fn text_may_contain_equals_sign() {
         let source = complete().replace("loading = LOADING", "loading = a = b");
-        assert_eq!(Strings::parse(&source).unwrap().get(Text::Loading), "a = b");
+        assert_eq!(Strings::parse(&source).unwrap()[&Text::Loading], "a = b");
     }
 
     #[test]
