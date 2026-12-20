@@ -7,7 +7,7 @@ Todas as mudanças relevantes do Vbrowser ficam registradas aqui. O formato segu
 [Versionamento Semântico](https://semver.org/lang/pt-BR/). Enquanto o projeto for
 experimental, as versões ficam em `0.x.y`.
 
-## [Não publicado]
+## [0.1.2] - 2026-12-20
 
 ### Segurança
 
@@ -64,6 +64,6 @@ Primeira versão pública, construída sobre o Servo 0.9.0.
 Vídeo e áudio não tocam, downloads não funcionam e sites complexos podem falhar. A lista
 completa está na seção [Limitações](README.pt-BR.md#limitações) do README.
 
-[Não publicado]: https://github.com/VitorSaucedo/vBrowser/compare/v0.1.1...main
+[0.1.2]: https://github.com/VitorSaucedo/vBrowser/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/VitorSaucedo/vBrowser/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/VitorSaucedo/vBrowser/releases/tag/v0.1.0

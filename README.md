@@ -189,21 +189,21 @@ version at a time, testing everything. This means that:
 The files are on the [releases](https://github.com/VitorSaucedo/vBrowser/releases) page.
 Choose one of them:
 
-**Any Linux distribution (AppImage).** Download `Vbrowser-0.1.1-x86_64.AppImage`, make it
+**Any Linux distribution (AppImage).** Download `Vbrowser-0.1.2-x86_64.AppImage`, make it
 executable and open it:
 
 ```bash
-chmod +x Vbrowser-0.1.1-x86_64.AppImage
-./Vbrowser-0.1.1-x86_64.AppImage
+chmod +x Vbrowser-0.1.2-x86_64.AppImage
+./Vbrowser-0.1.2-x86_64.AppImage
 ```
 
 To have it in the applications menu, use an AppImage manager, such as Gear Lever.
 
-**Arch Linux and derivatives.** Download `vbrowser-0.1.1-1-x86_64.pkg.tar.zst` and install
+**Arch Linux and derivatives.** Download `vbrowser-0.1.2-1-x86_64.pkg.tar.zst` and install
 it with:
 
 ```bash
-sudo pacman -U vbrowser-0.1.1-1-x86_64.pkg.tar.zst
+sudo pacman -U vbrowser-0.1.2-1-x86_64.pkg.tar.zst
 ```
 
 Vbrowser appears in the applications menu. You can also build the package from source, with

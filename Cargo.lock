@@ -8573,7 +8573,7 @@ dependencies = [
 
 [[package]]
 name = "vb-app"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "egui",
@@ -8598,7 +8598,7 @@ dependencies = [
 
 [[package]]
 name = "vb-engine"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "dpi",
  "euclid",
@@ -8615,11 +8615,11 @@ dependencies = [
 
 [[package]]
 name = "vb-features"
-version = "0.1.1"
+version = "0.1.2"
 
 [[package]]
 name = "vb-shield"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "adblock",
  "sha2 0.10.9",
@@ -8628,7 +8628,7 @@ dependencies = [
 
 [[package]]
 name = "vb-storage"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rusqlite",
  "thiserror 2.0.21",
@@ -8636,11 +8636,11 @@ dependencies = [
 
 [[package]]
 name = "vb-tabs"
-version = "0.1.1"
+version = "0.1.2"
 
 [[package]]
 name = "vb-theme"
-version = "0.1.1"
+version = "0.1.2"
 
 [[package]]
 name = "vcpkg"
