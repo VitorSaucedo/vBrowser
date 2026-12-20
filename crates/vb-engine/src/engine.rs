@@ -20,6 +20,7 @@ use crate::internal;
 use crate::pages::Pages;
 use crate::popups::Activation;
 use crate::rendering::Surfaces;
+use crate::temporary::TemporaryDir;
 use crate::{
     ButtonState, ControlAnswer, ControlChange, ControlId, ElementHider, EngineConfig, EngineError,
     EngineEvent, EngineInput, EngineWaker, InternalPages, PageCompositor, PageCursor, PageId,
@@ -44,6 +45,9 @@ pub struct Engine {
     last_press: Cell<Option<Press>>,
     /// Modifier keys held, as the last key event reported them.
     keyboard: Cell<Modifiers>,
+    /// Pages' data, if temporary. Last, so it is deleted only after Servo has
+    /// shut down, which writes to it.
+    _temporary: Option<TemporaryDir>,
 }
 
 /// A primary button press on a page.
@@ -82,8 +86,9 @@ impl Engine {
         install_crypto_provider();
         let surfaces = Surfaces::new(window, config.size)?;
 
+        let (opts, temporary) = config.storage.open()?;
         let servo = ServoBuilder::default()
-            .opts(config.storage.servo_opts())
+            .opts(opts)
             .preferences(crate::preferences::servo_preferences())
             .event_loop_waker(Box::new(waker))
             .protocol_registry(internal::registry(internal_pages))
@@ -108,6 +113,7 @@ impl Engine {
             window_focused: true,
             last_press: Cell::new(None),
             keyboard: Cell::new(Modifiers::empty()),
+            _temporary: temporary,
         })
     }
 

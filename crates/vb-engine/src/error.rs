@@ -11,6 +11,10 @@ pub enum EngineError {
     #[error("could not set up the rendering context: {0}")]
     RenderingContext(String),
 
+    /// The directory for temporary page storage could not be created.
+    #[error("could not create the temporary profile's directory")]
+    TemporaryStorage(#[source] std::io::Error),
+
     /// The text is not a valid URL.
     #[error("invalid web address")]
     InvalidUrl(#[source] url::ParseError),
