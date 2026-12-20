@@ -193,21 +193,21 @@ Escolha um deles:
 > Desde a versão 0.1.1, o Vbrowser abre em inglês. Para usar em português, abra as
 > configurações (Ctrl+,) e escolha "Português (Brasil)" em "Language / Idioma".
 
-**Qualquer distribuição Linux (AppImage).** Baixe `Vbrowser-0.1.1-x86_64.AppImage`, dê
+**Qualquer distribuição Linux (AppImage).** Baixe `Vbrowser-0.1.2-x86_64.AppImage`, dê
 permissão de execução e abra:
 
 ```bash
-chmod +x Vbrowser-0.1.1-x86_64.AppImage
-./Vbrowser-0.1.1-x86_64.AppImage
+chmod +x Vbrowser-0.1.2-x86_64.AppImage
+./Vbrowser-0.1.2-x86_64.AppImage
 ```
 
 Se quiser que ele apareça no menu de aplicativos, use um gerenciador de AppImages, como o
 Gear Lever.
 
-**Arch Linux e derivados.** Baixe `vbrowser-0.1.1-1-x86_64.pkg.tar.zst` e instale com:
+**Arch Linux e derivados.** Baixe `vbrowser-0.1.2-1-x86_64.pkg.tar.zst` e instale com:
 
 ```bash
-sudo pacman -U vbrowser-0.1.1-1-x86_64.pkg.tar.zst
+sudo pacman -U vbrowser-0.1.2-1-x86_64.pkg.tar.zst
 ```
 
 O Vbrowser aparece no menu de aplicativos. Também dá para montar o pacote a partir do

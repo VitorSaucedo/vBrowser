@@ -37,7 +37,7 @@ if it cannot create its storage directory.
   storage, and logs an error. The profile path holds the user's name, so it
   is only logged at debug level (RUST-06); `ProfileError` messages leave it
   out.
-- `--temporary-profile` keeps nothing. `scripts/compare-memory.sh` passes
+- `--temporary-profile` keeps nothing (ADR 0027 changes how). `scripts/compare-memory.sh` passes
   it, so runs do not depend on cookies or caches from earlier runs; older
   refs skip it like any unknown option.
 
