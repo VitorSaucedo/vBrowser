@@ -28,7 +28,8 @@ Vbrowser é um navegador de desktop **leve, privado e pronto para usar**, constr
 | `idioma_conversa` | pt-BR | Idioma das respostas do Claude |
 | `idioma_codigo` | inglês | Nomes de variáveis, funções, comentários e docs no código |
 | `idioma_commits` | inglês | Mensagens de commit |
-| `idioma_interface` | pt-BR | Textos visíveis ao usuário (sempre via arquivo de strings) |
+| `idioma_interface` | inglês (padrão) e pt-BR (opção) | Textos visíveis ao usuário, sempre via arquivo de strings. Todo texto novo entra nos dois idiomas |
+| `idioma_documentacao` | inglês (`README.md`, `CHANGELOG.md`) e pt-BR (`*.pt-BR.md`) | As duas versões são atualizadas juntas |
 | `plataformas_alvo` | Linux (Mint, Arch, Ubuntu, Debian, Fedora), Windows | macOS opcional |
 | `motor` | crate `servo`, versão fixada no `Cargo.toml` | Atualizar só em branch dedicada (GIT-07) |
 | `ui_nativa` | `winit` + `egui` | Mesma base do servoshell. Alternativa: `iced` |
@@ -59,7 +60,7 @@ vbrowser/
 ├─ resources/
 │  ├─ pages/               nova aba, configurações, painel de recursos (HTML/CSS/JS)
 │  ├─ filters/             listas de bloqueio empacotadas
-│  └─ i18n/                textos da interface (pt-BR primeiro)
+│  └─ i18n/                textos da interface (en padrão, pt-BR)
 ├─ docs/
 │  └─ adr/                 registros de decisão (ADR): uma decisão por arquivo
 └─ tests/                  testes de integração do workspace
@@ -195,3 +196,4 @@ As páginas `vbrowser://newtab`, `vbrowser://settings` etc. ficam em `resources/
 |---|---|---|
 | 2026-12-14 | Criação do documento | Início do projeto sobre o Servo |
 | 2026-12-14 | Servo fixado em 0.9.0, toolchain 1.99.1, tabela de dependências de sistema na seção 4 | Primeira integração do motor (ADR 0001) |
+| 2026-12-20 | `idioma_interface` passa a inglês com pt-BR como opção; criada `idioma_documentacao` | Inglês como idioma padrão do projeto (ADR 0026) |
