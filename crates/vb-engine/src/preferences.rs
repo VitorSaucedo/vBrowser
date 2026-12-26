@@ -20,7 +20,6 @@ pub(crate) fn servo_preferences() -> Preferences {
         dom_storage_manager_api_enabled: true,
         dom_sanitizer_enabled: true,
         dom_offscreen_canvas_enabled: true,
-        dom_webgl2_enabled: true,
         layout_css_aspect_ratio_enabled: true,
         layout_css_backdrop_filter_enabled: true,
         layout_css_columns_enabled: true,
@@ -29,6 +28,8 @@ pub(crate) fn servo_preferences() -> Preferences {
         layout_css_font_variations_enabled: true,
         layout_css_writing_mode_enabled: true,
         // Kept off, at Servo's default:
+        // - dom_webgl2_enabled: WebGL is compiled out (ADR 0001, README) to
+        //   save memory (pillar 1) and limit fingerprinting (pillar 2).
         // - dom_async_clipboard_enabled: `clipboard.readText()` skips the
         //   permission check in 0.9.0, so any page could read the clipboard.
         // - dom_webgpu_enabled: large GPU and memory cost (pillar 1).
@@ -51,7 +52,7 @@ mod tests {
             ("intersection observer", p.dom_intersection_observer_enabled),
             ("indexeddb", p.dom_indexeddb_enabled),
             ("container queries", p.layout_css_container_queries_enabled),
-            ("webgl2", p.dom_webgl2_enabled),
+            ("offscreen canvas", p.dom_offscreen_canvas_enabled),
         ] {
             assert!(on, "{name}");
         }
@@ -60,6 +61,7 @@ mod tests {
     #[test]
     fn features_that_leak_or_need_prompts_stay_off() {
         let p = servo_preferences();
+        assert!(!p.dom_webgl2_enabled);
         assert!(!p.dom_async_clipboard_enabled);
         assert!(!p.dom_webgpu_enabled);
         assert!(!p.dom_notification_enabled);

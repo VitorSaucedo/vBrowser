@@ -8,7 +8,7 @@ use std::future::{self, Future};
 use std::pin::Pin;
 
 use http::HeaderValue;
-use http::header::CONTENT_TYPE;
+use http::header::{CONTENT_SECURITY_POLICY, CONTENT_TYPE};
 use servo::protocol_handler::{
     DoneChannel, FetchContext, HttpStatus, NetworkError, ProtocolHandler, ProtocolRegistry,
     Request, ResourceFetchTiming, Response, ResponseBody,
@@ -17,6 +17,15 @@ use url::Url;
 
 /// Scheme of the browser's own pages, as in `vbrowser://newtab`.
 pub const INTERNAL_SCHEME: &str = "vbrowser";
+
+/// Defense-in-depth CSP for internal HTML documents (SEG-03, WEB-04).
+///
+/// `vbrowser://` URLs have an opaque origin, so `'self'` would not match the
+/// page's own scripts or stylesheets; restricting sources to `vbrowser:`
+/// keeps every resource bundled and blocks inline scripts, `eval` and any
+/// external network access. `form-action` stays open so the new tab page can
+/// submit searches to the configured search engine.
+const INTERNAL_CSP: &str = "default-src 'none'; script-src vbrowser:; style-src vbrowser:; font-src vbrowser:; img-src vbrowser:; connect-src vbrowser:; base-uri 'none'; object-src 'none'; frame-ancestors 'none'";
 
 /// One file of an internal page.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,6 +73,12 @@ impl ProtocolHandler for InternalProtocol {
                 response
                     .headers
                     .insert(CONTENT_TYPE, HeaderValue::from_static(resource.mime));
+                if is_html(resource.mime) {
+                    response.headers.insert(
+                        CONTENT_SECURITY_POLICY,
+                        HeaderValue::from_static(INTERNAL_CSP),
+                    );
+                }
                 *response.body.lock() = ResponseBody::Done(resource.bytes.into_owned());
                 response.status = HttpStatus::default();
                 response
@@ -86,6 +101,11 @@ impl ProtocolHandler for InternalProtocol {
     fn is_fetchable(&self) -> bool {
         true
     }
+}
+
+/// Whether `mime` is an HTML document that should carry [`INTERNAL_CSP`].
+fn is_html(mime: &str) -> bool {
+    mime.starts_with("text/html")
 }
 
 /// Splits `vbrowser://host/path` into host and path (without the leading slash).
@@ -133,5 +153,18 @@ mod tests {
         assert_eq!(parts("https://newtab/"), None);
         assert_eq!(parts("vbrowser:newtab"), None);
         assert_eq!(parts("vbrowser:///newtab"), None);
+    }
+
+    #[test]
+    fn internal_csp_is_valid_and_applied_only_to_html() {
+        let value = HeaderValue::from_static(INTERNAL_CSP);
+        let text = value.to_str().unwrap();
+        assert!(text.contains("default-src 'none'"));
+        assert!(text.contains("script-src vbrowser:"));
+        assert!(text.contains("connect-src vbrowser:"));
+        assert!(!text.contains("'unsafe-inline'"));
+        assert!(is_html("text/html; charset=utf-8"));
+        assert!(!is_html("text/javascript; charset=utf-8"));
+        assert!(!is_html("text/css; charset=utf-8"));
     }
 }
