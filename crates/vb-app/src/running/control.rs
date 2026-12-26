@@ -199,6 +199,11 @@ impl Running {
                 let stop = self.finder.close();
                 self.stop_find(stop);
             }
+            Action::OpenFind => self.open_find(),
+            Action::ToggleFullScreen => self.toggle_full_screen(),
+            Action::OpenBookmarks => self.open_internal(pages::BOOKMARKS),
+            Action::OpenHistory => self.open_internal(pages::HISTORY),
+            Action::OpenSettings => self.open_internal(pages::SETTINGS),
             Action::Back => self.engine.go_back(),
             Action::Forward => self.engine.go_forward(),
             Action::Reload => self.engine.reload(),

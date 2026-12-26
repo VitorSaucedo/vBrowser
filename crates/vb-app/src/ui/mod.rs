@@ -61,6 +61,16 @@ pub(crate) enum Action {
     FindStep(bool),
     /// Close the find bar.
     CloseFind,
+    /// Open or focus the find bar.
+    OpenFind,
+    /// Toggle window full screen.
+    ToggleFullScreen,
+    /// Open the bookmarks page in a new tab.
+    OpenBookmarks,
+    /// Open the history page in a new tab.
+    OpenHistory,
+    /// Open the settings page in a new tab.
+    OpenSettings,
     Back,
     Forward,
     Reload,

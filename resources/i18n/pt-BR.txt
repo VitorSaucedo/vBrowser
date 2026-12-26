@@ -177,3 +177,7 @@ settings_language = Language / Idioma
 language_english = English
 language_portuguese = Português (Brasil)
 settings_language_hint = Vale para o Vbrowser, não para os sites. Páginas do Vbrowser já abertas mudam ao recarregar.
+
+# Menu principal (botão da marca na barra)
+menu = Menu
+full_screen = Tela cheia

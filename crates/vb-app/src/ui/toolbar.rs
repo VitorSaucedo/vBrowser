@@ -41,7 +41,7 @@ impl Toolbar {
         let can_go_forward = state.is_some_and(|state| state.can_go_forward);
 
         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-            brand::show(ui);
+            brand::show(ui, strings, actions);
             ui.add_space(METRICS.spacing);
             let regular = ButtonSize::REGULAR;
             if icons::button(

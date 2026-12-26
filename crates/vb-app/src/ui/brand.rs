@@ -1,20 +1,94 @@
-//! The brand symbol: a single-stroke "V" inside an orange circle.
+//! The brand symbol: a single-stroke "V" inside an orange circle, which also
+//! opens the browser's main menu so every built-in page is reachable without
+//! memorizing shortcuts.
 
-use egui::{Pos2, Sense, Stroke, vec2};
+use egui::{Button, Popup, Pos2, RichText, Sense, Stroke, vec2};
 use vb_theme::METRICS;
 
-use super::style::color;
+use super::Action;
+use super::icons::ButtonSize;
+use super::style::{self, LINE_WIDTH, color};
+use crate::i18n::{Strings, Text};
 
 /// Stroke width of the "V", relative to the symbol's diameter.
 const STROKE_RATIO: f32 = 0.1;
 
-/// Draws the symbol at the current cursor position.
-pub(super) fn show(ui: &mut egui::Ui) {
-    let size = METRICS.brand_size;
-    let (rect, _) = ui.allocate_exact_size(vec2(size, size), Sense::hover());
-    let palette = super::style::palette(ui.ctx());
+/// Width of the main menu popup, in logical pixels.
+const MENU_WIDTH: f32 = 220.0;
+
+/// Product name and version shown at the bottom of the menu.
+const VERSION_LABEL: &str = concat!("Vbrowser ", env!("CARGO_PKG_VERSION"));
+
+/// One entry in the main menu.
+struct Entry {
+    label: Text,
+    shortcut: &'static str,
+    action: Action,
+}
+
+/// Top section: actions on the current window or page.
+fn window_entries() -> [Entry; 3] {
+    [
+        Entry {
+            label: Text::NewTab,
+            shortcut: "Ctrl+T",
+            action: Action::NewTab,
+        },
+        Entry {
+            label: Text::FindHint,
+            shortcut: "Ctrl+F",
+            action: Action::OpenFind,
+        },
+        Entry {
+            label: Text::FullScreen,
+            shortcut: "F11",
+            action: Action::ToggleFullScreen,
+        },
+    ]
+}
+
+/// Second section: the browser's built-in pages.
+fn page_entries() -> [Entry; 3] {
+    [
+        Entry {
+            label: Text::Bookmarks,
+            shortcut: "Ctrl+Shift+O",
+            action: Action::OpenBookmarks,
+        },
+        Entry {
+            label: Text::History,
+            shortcut: "Ctrl+H",
+            action: Action::OpenHistory,
+        },
+        Entry {
+            label: Text::Settings,
+            shortcut: "Ctrl+,",
+            action: Action::OpenSettings,
+        },
+    ]
+}
+
+/// Draws the brand button at the current cursor position and opens the main
+/// menu when clicked.
+pub(super) fn show(ui: &mut egui::Ui, strings: &Strings, actions: &mut Vec<Action>) {
+    let hit_size = ButtonSize::REGULAR.side;
+    let (rect, response) = ui.allocate_exact_size(vec2(hit_size, hit_size), Sense::click());
+    let palette = style::palette(ui.ctx());
     let painter = ui.painter();
     let center = rect.center();
+
+    if response.hovered() || response.is_pointer_button_down_on() {
+        painter.circle_filled(center, hit_size / 2.0, color(palette.chip));
+    }
+    if response.has_focus() {
+        painter.circle_stroke(
+            center,
+            hit_size / 2.0 - LINE_WIDTH / 2.0,
+            Stroke::new(LINE_WIDTH, color(palette.accent)),
+        );
+    }
+
+    let size = METRICS.brand_size;
     let radius = size / 2.0;
     painter.circle_filled(center, radius, color(palette.accent));
 
@@ -29,4 +103,52 @@ pub(super) fn show(ui: &mut egui::Ui) {
         points,
         Stroke::new(size * STROKE_RATIO, color(palette.on_accent)),
     );
+
+    let response = response.on_hover_text(strings.get(Text::Menu));
+    Popup::menu(&response)
+        .width(MENU_WIDTH)
+        .show(|ui| menu(ui, strings, actions));
+}
+
+fn menu(ui: &mut egui::Ui, strings: &Strings, actions: &mut Vec<Action>) {
+    show_entries(ui, &window_entries(), strings, actions);
+    ui.separator();
+    show_entries(ui, &page_entries(), strings, actions);
+    ui.separator();
+    ui.label(RichText::new(VERSION_LABEL).weak().small());
+}
+
+fn show_entries(
+    ui: &mut egui::Ui,
+    entries: &[Entry],
+    strings: &Strings,
+    actions: &mut Vec<Action>,
+) {
+    for entry in entries {
+        let button = Button::new(strings.get(entry.label)).shortcut_text(entry.shortcut);
+        if ui.add(button).clicked() {
+            actions.push(entry.action.clone());
+            ui.close();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn menu_exposes_every_built_in_page_and_version() {
+        let pages: Vec<Action> = page_entries().into_iter().map(|e| e.action).collect();
+        assert_eq!(
+            pages,
+            [
+                Action::OpenBookmarks,
+                Action::OpenHistory,
+                Action::OpenSettings,
+            ]
+        );
+        assert!(VERSION_LABEL.starts_with("Vbrowser "));
+        assert!(!VERSION_LABEL.ends_with(' '));
+    }
 }

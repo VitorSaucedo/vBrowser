@@ -169,6 +169,8 @@ texts! {
     LanguageEnglish => "language_english",
     LanguagePortuguese => "language_portuguese",
     SettingsLanguageHint => "settings_language_hint",
+    Menu => "menu",
+    FullScreen => "full_screen",
 }
 
 impl Text {
