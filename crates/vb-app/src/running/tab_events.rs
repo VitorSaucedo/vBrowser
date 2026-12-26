@@ -36,6 +36,9 @@ impl Running {
                 let start = self.start_page.clone();
                 self.tabs.duplicate(engine, tab, start, now);
             }
+            Action::TogglePinTab(tab) => {
+                self.tabs.toggle_pin(tab);
+            }
             Action::SuspendTab(tab) => {
                 self.tabs.suspend_tab(engine, tab);
             }

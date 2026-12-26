@@ -139,6 +139,8 @@ texts! {
     PopupsBlockAgain => "popups_block_again",
     TabReload => "tab_reload",
     TabDuplicate => "tab_duplicate",
+    TabPin => "tab_pin",
+    TabUnpin => "tab_unpin",
     TabSuspend => "tab_suspend",
     TabSuspendOthers => "tab_suspend_others",
     TabSuspended => "tab_suspended",

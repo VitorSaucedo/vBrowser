@@ -5,9 +5,9 @@
 use egui::{Button, Popup, Pos2, RichText, Sense, Stroke, vec2};
 use vb_theme::METRICS;
 
-use super::Action;
 use super::icons::ButtonSize;
 use super::style::{self, LINE_WIDTH, color};
+use super::{Action, TabInfo};
 use crate::i18n::{Strings, Text};
 
 /// Stroke width of the "V", relative to the symbol's diameter.
@@ -75,7 +75,12 @@ fn page_entries() -> [Entry; 3] {
 
 /// Draws the brand button at the current cursor position and opens the main
 /// menu when clicked.
-pub(super) fn show(ui: &mut egui::Ui, strings: &Strings, actions: &mut Vec<Action>) {
+pub(super) fn show(
+    ui: &mut egui::Ui,
+    active: Option<&TabInfo>,
+    strings: &Strings,
+    actions: &mut Vec<Action>,
+) {
     let hit_size = ButtonSize::REGULAR.side;
     let (rect, response) = ui.allocate_exact_size(vec2(hit_size, hit_size), Sense::click());
     let palette = style::palette(ui.ctx());
@@ -112,11 +117,22 @@ pub(super) fn show(ui: &mut egui::Ui, strings: &Strings, actions: &mut Vec<Actio
     let response = response.on_hover_text(strings.get(Text::Menu));
     Popup::menu(&response)
         .width(MENU_WIDTH)
-        .show(|ui| menu(ui, strings, actions));
+        .show(|ui| menu(ui, active, strings, actions));
 }
 
-fn menu(ui: &mut egui::Ui, strings: &Strings, actions: &mut Vec<Action>) {
+fn menu(ui: &mut egui::Ui, active: Option<&TabInfo>, strings: &Strings, actions: &mut Vec<Action>) {
     show_entries(ui, &window_entries(), strings, actions);
+    if let Some(tab) = active {
+        let label = if tab.pinned {
+            Text::TabUnpin
+        } else {
+            Text::TabPin
+        };
+        if ui.add(Button::new(strings.get(label))).clicked() {
+            actions.push(Action::TogglePinTab(tab.tab));
+            ui.close();
+        }
+    }
     ui.separator();
     show_entries(ui, &page_entries(), strings, actions);
     ui.separator();

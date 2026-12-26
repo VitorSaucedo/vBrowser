@@ -136,6 +136,8 @@ popups_block_again = Block pop-ups again
 # Tab menu
 tab_reload = Reload
 tab_duplicate = Duplicate tab
+tab_pin = Pin tab
+tab_unpin = Unpin tab
 tab_suspend = Suspend tab
 tab_suspend_others = Suspend other tabs
 tab_suspended = Suspended — click to reload

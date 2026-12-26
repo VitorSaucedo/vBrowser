@@ -21,6 +21,7 @@ impl BrowserTabs {
                     url: address.as_str().to_owned(),
                     title,
                     active: Some(tab) == active,
+                    pinned: self.strip.is_pinned(tab),
                 })
             })
             .collect()
@@ -39,10 +40,13 @@ impl BrowserTabs {
             return false;
         };
         let mut shown = None;
-        for (index, page) in pages.into_iter().enumerate() {
+        for (index, (page, pinned)) in pages.into_iter().enumerate() {
             let tab = self.ids.next_id();
             self.pages.insert(tab, TabPage::Suspended(page));
             self.strip.push(tab);
+            if pinned {
+                self.strip.set_pinned(tab, true);
+            }
             if index == active {
                 shown = Some(tab);
             }
@@ -54,9 +58,9 @@ impl BrowserTabs {
     }
 }
 
-/// The saved tabs that can be opened again, and which of them to show:
-/// the one that was active, else the first. `None` when none can.
-fn restorable(saved: Vec<SessionTab>) -> Option<(Vec<SuspendedPage>, usize)> {
+/// The saved tabs that can be opened again (with their pinned flag), and which
+/// of them to show: the one that was active, else the first. `None` when none can.
+fn restorable(saved: Vec<SessionTab>) -> Option<(Vec<(SuspendedPage, bool)>, usize)> {
     let mut active = 0;
     let mut pages = Vec::with_capacity(saved.len());
     for tab in saved {
@@ -67,7 +71,7 @@ fn restorable(saved: Vec<SessionTab>) -> Option<(Vec<SuspendedPage>, usize)> {
         if tab.active {
             active = pages.len();
         }
-        pages.push(SuspendedPage::new(address, tab.title));
+        pages.push((SuspendedPage::new(address, tab.title), tab.pinned));
     }
     (!pages.is_empty()).then_some((pages, active))
 }
@@ -81,20 +85,24 @@ mod tests {
             url: url.to_owned(),
             title: Some("title".to_owned()),
             active,
+            pinned: false,
         }
     }
 
     #[test]
     fn the_active_tab_is_shown_again() {
-        let saved = vec![
-            tab("https://a.example/", false),
-            tab("https://b.example/", true),
-        ];
+        let mut first = tab("https://a.example/", false);
+        first.pinned = true;
+        let saved = vec![first, tab("https://b.example/", true)];
         let (pages, active) = restorable(saved).unwrap();
         assert_eq!(pages.len(), 2);
         assert_eq!(active, 1);
-        assert_eq!(pages[1].state().url.as_deref(), Some("https://b.example/"));
-        assert_eq!(pages[1].state().title.as_deref(), Some("title"));
+        assert!(pages[0].1);
+        assert_eq!(
+            pages[1].0.state().url.as_deref(),
+            Some("https://b.example/")
+        );
+        assert_eq!(pages[1].0.state().title.as_deref(), Some("title"));
     }
 
     #[test]

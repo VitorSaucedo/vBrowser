@@ -41,7 +41,7 @@ impl Toolbar {
         let can_go_forward = state.is_some_and(|state| state.can_go_forward);
 
         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-            brand::show(ui, strings, actions);
+            brand::show(ui, active, strings, actions);
             ui.add_space(METRICS.spacing);
             let regular = ButtonSize::REGULAR;
             if icons::button(
@@ -95,11 +95,17 @@ impl Toolbar {
         actions: &mut Vec<Action>,
     ) {
         let spacing = ui.spacing().item_spacing.x;
-        let inactive = chrome
+        let inactive_pinned = chrome
             .tabs
-            .len()
-            .saturating_sub(usize::from(chrome.active.is_some()));
-        let widths = tab_strip::widths(width, inactive, spacing);
+            .iter()
+            .filter(|tab| Some(tab.tab) != chrome.active && tab.pinned)
+            .count();
+        let inactive_unpinned = chrome
+            .tabs
+            .iter()
+            .filter(|tab| Some(tab.tab) != chrome.active && !tab.pinned)
+            .count();
+        let widths = tab_strip::widths(width, inactive_pinned, inactive_unpinned, spacing);
         ScrollArea::horizontal()
             .id_salt("tab_row")
             .scroll_bar_visibility(ScrollBarVisibility::AlwaysHidden)
@@ -120,7 +126,12 @@ impl Toolbar {
                                 actions,
                             );
                         } else {
-                            let chip = tab_strip::chip(ui, widths.chip, tab, strings, actions);
+                            let chip_width = if tab.pinned {
+                                tab_strip::PINNED_WIDTH
+                            } else {
+                                widths.chip
+                            };
+                            let chip = tab_strip::chip(ui, chip_width, tab, strings, actions);
                             if chip.dragged() || chip.drag_stopped() {
                                 dragged = Some((tab.tab, chip.drag_stopped()));
                             }

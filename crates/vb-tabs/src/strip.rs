@@ -5,6 +5,7 @@
 struct Entry<K> {
     key: K,
     opener: Option<K>,
+    pinned: bool,
 }
 
 /// An ordered row of tabs with at most one active tab.
@@ -64,19 +65,59 @@ impl<K: Copy + Eq> TabStrip<K> {
         self.active
     }
 
+    /// Whether `key` is pinned (kept compact on the left of the strip).
+    pub fn is_pinned(&self, key: K) -> bool {
+        self.position(key)
+            .is_some_and(|index| self.entries[index].pinned)
+    }
+
+    /// Number of pinned tabs, which always occupy `0..pinned_count()`.
+    pub fn pinned_count(&self) -> usize {
+        self.entries.iter().take_while(|entry| entry.pinned).count()
+    }
+
+    /// Pins or unpins `key`, moving it to the end of the pinned group (when
+    /// pinning) or the start of the unpinned group (when unpinning). Returns
+    /// `false` for unknown keys.
+    pub fn set_pinned(&mut self, key: K, pinned: bool) -> bool {
+        let Some(from) = self.position(key) else {
+            return false;
+        };
+        if self.entries[from].pinned == pinned {
+            return true;
+        }
+        let mut entry = self.entries.remove(from);
+        entry.pinned = pinned;
+        entry.opener = None;
+        let target = self.pinned_count();
+        self.entries.insert(target, entry);
+        true
+    }
+
     /// Adds a tab at the end, as the "new tab" button does. Duplicates are ignored.
     pub fn push(&mut self, key: K) {
         if !self.contains(key) {
-            self.entries.push(Entry { key, opener: None });
+            self.entries.push(Entry {
+                key,
+                opener: None,
+                pinned: false,
+            });
         }
     }
 
-    /// Adds a tab at `index` (0 is the leftmost), or at the end when the
-    /// strip is shorter, as reopening a closed tab does. Duplicates are ignored.
+    /// Adds a tab at `index` (0 is the leftmost), clamped past pinned tabs so
+    /// unpinned tabs never enter the pinned group. Duplicates are ignored.
     pub fn insert_at(&mut self, index: usize, key: K) {
         if !self.contains(key) {
-            let index = index.min(self.len());
-            self.entries.insert(index, Entry { key, opener: None });
+            let index = index.max(self.pinned_count()).min(self.len());
+            self.entries.insert(
+                index,
+                Entry {
+                    key,
+                    opener: None,
+                    pinned: false,
+                },
+            );
         }
     }
 
@@ -108,27 +149,40 @@ impl<K: Copy + Eq> TabStrip<K> {
             self.push(key);
             return;
         };
-        let siblings = self.entries[opener_index + 1..]
+        // Links opened from a pinned tab land right after the pinned group so
+        // unpinned tabs never split the pinned prefix.
+        let base = if self.entries[opener_index].pinned {
+            self.pinned_count()
+        } else {
+            opener_index + 1
+        };
+        let siblings = self.entries[base..]
             .iter()
             .take_while(|entry| entry.opener == Some(opener))
             .count();
         let entry = Entry {
             key,
             opener: Some(opener),
+            pinned: false,
         };
-        self.entries.insert(opener_index + 1 + siblings, entry);
+        self.entries.insert(base + siblings, entry);
     }
 
     /// Moves `key` to `index` (0 is the leftmost; past the end means last),
-    /// as dragging a tab does. A moved tab no longer counts as opened from
-    /// another, so later links do not land next to it. Returns `false` for
-    /// unknown keys.
+    /// clamped to stay within the pinned or unpinned group. A moved tab no
+    /// longer counts as opened from another, so later links do not land next
+    /// to it. Returns `false` for unknown keys.
     pub fn move_to(&mut self, key: K, index: usize) -> bool {
         let Some(from) = self.position(key) else {
             return false;
         };
         let entry = self.entries.remove(from);
-        let index = index.min(self.len());
+        let pinned_after = self.pinned_count();
+        let index = if entry.pinned {
+            index.min(pinned_after)
+        } else {
+            index.max(pinned_after).min(self.len())
+        };
         self.entries.insert(
             index,
             Entry {
@@ -377,5 +431,34 @@ mod tests {
         tabs.move_to(2, 1);
         tabs.insert_opened_from(3, 1);
         assert_eq!(tabs.iter().collect::<Vec<_>>(), [1, 3, 2]);
+    }
+
+    #[test]
+    fn pinned_tabs_stay_grouped_on_the_left() {
+        let mut tabs = strip(&[1, 2, 3, 4]);
+        assert!(tabs.set_pinned(3, true));
+        assert!(tabs.set_pinned(1, true));
+        assert_eq!(order(&tabs), [3, 1, 2, 4]);
+        assert_eq!(tabs.pinned_count(), 2);
+        assert!(tabs.is_pinned(3) && tabs.is_pinned(1) && !tabs.is_pinned(2));
+
+        // Dragging cannot cross the pinned/unpinned boundary.
+        assert!(tabs.move_to(3, 99));
+        assert_eq!(order(&tabs), [1, 3, 2, 4]);
+        assert!(tabs.move_to(4, 0));
+        assert_eq!(order(&tabs), [1, 3, 4, 2]);
+
+        // Reopening at index 0 and opening links from a pinned tab land after pinned tabs.
+        tabs.insert_at(0, 5);
+        assert_eq!(order(&tabs), [1, 3, 5, 4, 2]);
+        tabs.insert_opened_from(6, 1);
+        tabs.insert_opened_from(7, 1);
+        assert_eq!(order(&tabs), [1, 3, 6, 7, 5, 4, 2]);
+
+        // Unpinning moves the tab to the start of the unpinned group.
+        assert!(tabs.set_pinned(1, false));
+        assert_eq!(order(&tabs), [3, 1, 6, 7, 5, 4, 2]);
+        assert_eq!(tabs.pinned_count(), 1);
+        assert!(!tabs.set_pinned(99, true));
     }
 }

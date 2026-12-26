@@ -115,6 +115,9 @@ impl AddressField {
                 ui.set_width((width - margins).max(0.0));
                 ui.set_height(METRICS.control_height - 2.0 * LINE_WIDTH);
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    if info.pinned {
+                        pinned_indicator(ui, tab, strings, actions);
+                    }
                     let insecure = !self.editing
                         && is_insecure_http(state.and_then(|state| state.url.as_deref()));
                     if insecure {
@@ -241,6 +244,26 @@ impl AddressField {
             self.editing = false;
             self.selected = 0;
         }
+    }
+}
+
+/// Clickable pin shown on the active tab when pinned, to unpin it in one click.
+fn pinned_indicator(ui: &mut egui::Ui, tab: TabId, strings: &Strings, actions: &mut Vec<Action>) {
+    let size = ButtonSize::SMALL;
+    let (rect, response) = ui.allocate_exact_size(vec2(size.side, size.side), Sense::click());
+    let palette = style::palette(ui.ctx());
+    let painter = ui.painter();
+    let center = rect.center();
+    if response.hovered() {
+        painter.circle_filled(center, size.side / 2.0, color(palette.chip));
+    }
+    let stroke = Stroke::new(METRICS.icon_stroke * 0.85, color(palette.accent_strong));
+    icons::paint(painter, Icon::Pin, center, size.icon, stroke);
+    if response
+        .on_hover_text(strings.get(Text::TabUnpin))
+        .clicked()
+    {
+        actions.push(Action::TogglePinTab(tab));
     }
 }
 

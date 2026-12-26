@@ -38,6 +38,8 @@ pub(super) enum Icon {
     Down,
     /// An exclamation triangle: unencrypted HTTP page.
     Warning,
+    /// A pushpin: pinned tab.
+    Pin,
 }
 
 /// Paints `icon` centered on `center`, `size` logical pixels wide.
@@ -66,6 +68,7 @@ fn polylines(icon: Icon, center: Pos2, size: f32) -> Vec<Vec<Pos2>> {
         Icon::Up => turned(arrow(-1.0)),
         Icon::Down => turned(arrow(1.0)),
         Icon::Warning => warning(),
+        Icon::Pin => pin(),
     };
     design
         .into_iter()
@@ -341,11 +344,27 @@ fn warning() -> Vec<Vec<Vec2>> {
     ]
 }
 
+/// A compact pushpin, for pinned tabs.
+fn pin() -> Vec<Vec<Vec2>> {
+    vec![
+        vec![vec2(-3.5, -5.5), vec2(3.5, -5.5)],
+        vec![
+            vec2(-2.2, -5.5),
+            vec2(-2.2, -1.0),
+            vec2(-4.5, 1.5),
+            vec2(4.5, 1.5),
+            vec2(2.2, -1.0),
+            vec2(2.2, -5.5),
+        ],
+        vec![vec2(0.0, 1.5), vec2(0.0, 6.0)],
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const ALL: [Icon; 14] = [
+    const ALL: [Icon; 15] = [
         Icon::Back,
         Icon::Forward,
         Icon::Reload,
@@ -360,6 +379,7 @@ mod tests {
         Icon::Up,
         Icon::Down,
         Icon::Warning,
+        Icon::Pin,
     ];
 
     #[test]
