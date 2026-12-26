@@ -54,6 +54,8 @@ const MIGRATIONS: &[&str] = &[
         added_at INTEGER NOT NULL
     ) STRICT;
     CREATE INDEX bookmarks_by_time ON bookmarks (added_at, id);",
+    // 8: look up a URL's latest visit without scanning every visit.
+    "CREATE INDEX visits_by_url_time ON visits (url, visited_at DESC, id DESC);",
 ];
 
 /// Why the database cannot be used.
@@ -240,7 +242,7 @@ mod tests {
             error,
             StorageError::NewerSchema {
                 found: 99,
-                known: 7
+                known: 8
             }
         ));
         let version: u32 = Connection::open(&path)
@@ -258,5 +260,34 @@ mod tests {
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
         assert_eq!(version as usize, MIGRATIONS.len());
+    }
+
+    #[test]
+    fn migration_adds_the_url_time_index_to_an_older_database() {
+        let scratch = ScratchProfile::new("migrate-v7");
+        let connection = Connection::open(scratch.0.database_path()).unwrap();
+        for (version, sql) in MIGRATIONS.iter().enumerate().take(7) {
+            connection.execute_batch(sql).unwrap();
+            connection
+                .pragma_update(None, "user_version", version as u32 + 1)
+                .unwrap();
+        }
+        drop(connection);
+
+        let database = Database::open(&scratch.0).unwrap();
+        let version: u32 = database
+            .connection
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        assert_eq!(version as usize, MIGRATIONS.len());
+        let exists: bool = database
+            .connection
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'visits_by_url_time')",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert!(exists);
     }
 }

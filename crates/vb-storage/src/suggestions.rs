@@ -158,4 +158,37 @@ mod tests {
         assert_eq!(pages[1].url, "https://same.example/");
         assert_eq!(pages[1].visits, 3);
     }
+
+    #[test]
+    fn latest_title_lookup_uses_the_url_time_index() {
+        let database = Database::in_memory().unwrap();
+        let terms = Terms::new("example");
+        let sql = format!(
+            "EXPLAIN QUERY PLAN SELECT top.url, \
+                    (SELECT title FROM visits AS latest \
+                      WHERE latest.url = top.url AND latest.title IS NOT NULL \
+                      ORDER BY visited_at DESC, id DESC LIMIT 1), \
+                    top.visits, top.last \
+             FROM (SELECT url, count(*) AS visits, max(visited_at) AS last \
+                   FROM visits WHERE {} \
+                   GROUP BY url ORDER BY last DESC LIMIT ?2) AS top \
+             ORDER BY top.last DESC, top.url",
+            terms.condition(&["url", "title"])
+        );
+        let mut statement = database.connection.prepare(&sql).unwrap();
+        let details: Vec<String> = statement
+            .query_map(
+                params_from_iter([Value::Text("%example%".to_owned()), Value::Integer(10)]),
+                |row| row.get(3),
+            )
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert!(
+            details
+                .iter()
+                .any(|detail| detail.contains("visits_by_url_time")),
+            "{details:?}"
+        );
+    }
 }
