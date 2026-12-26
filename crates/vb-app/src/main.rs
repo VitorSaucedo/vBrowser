@@ -2,6 +2,7 @@
 
 mod appearance;
 mod bookmarks;
+mod bookmarks_transfer;
 mod browser_api;
 mod cli;
 mod favicons;

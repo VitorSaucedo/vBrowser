@@ -10,6 +10,10 @@ const texts = main.dataset;
 const list = document.getElementById("list");
 const search = document.getElementById("search");
 const status = document.getElementById("status");
+const transferActions = document.getElementById("transfer-actions");
+const importButton = document.getElementById("import-bookmarks");
+const exportButton = document.getElementById("export-bookmarks");
+const TRANSFER_POLL_MS = 400;
 
 /** Calls the API with `params` in the query; returns the JSON answer. */
 async function call(endpoint, method, params = {}) {
@@ -34,6 +38,10 @@ function webAddress(text) {
 
 function say(key) {
   status.textContent = key ? texts[key] ?? "" : "";
+}
+
+function sayText(message) {
+  status.textContent = message;
 }
 
 function sayIfEmpty() {
@@ -167,4 +175,81 @@ document.getElementById("search-form").addEventListener("submit", (event) => {
   load();
 });
 
+let transferTimer = null;
+let waitingForTransfer = false;
+
+function formatCount(count, oneKey, manyKey, noneKey) {
+  if (count === 0 && noneKey) {
+    return texts[noneKey] ?? "";
+  }
+  if (count === 1) {
+    return texts[oneKey] ?? "";
+  }
+  return `${count} ${texts[manyKey] ?? ""}`;
+}
+
+function applyTransfer(answer) {
+  transferActions.hidden = !answer.available;
+  const busy = answer.state === "busy";
+  importButton.disabled = busy;
+  exportButton.disabled = busy;
+  if (busy) {
+    waitingForTransfer = true;
+    clearTimeout(transferTimer);
+    transferTimer = setTimeout(pollTransfer, TRANSFER_POLL_MS);
+    return;
+  }
+  if (!waitingForTransfer || !answer.result) {
+    return;
+  }
+  waitingForTransfer = false;
+  const result = answer.result;
+  if (result.kind === "imported") {
+    const message = formatCount(
+      result.count,
+      "importedOne",
+      "importedMany",
+      "importedNone",
+    );
+    if (result.count > 0) {
+      load().then(() => sayText(message));
+    } else {
+      sayText(message);
+    }
+  } else if (result.kind === "exported") {
+    sayText(formatCount(result.count, "exportedOne", "exportedMany", null));
+  } else if (result.kind === "failed") {
+    say("actionFailed");
+  }
+}
+
+async function pollTransfer() {
+  try {
+    applyTransfer(await call("transfer", "GET"));
+  } catch {
+    waitingForTransfer = false;
+    importButton.disabled = false;
+    exportButton.disabled = false;
+    say("actionFailed");
+  }
+}
+
+async function startTransfer(endpoint) {
+  waitingForTransfer = true;
+  importButton.disabled = true;
+  exportButton.disabled = true;
+  try {
+    applyTransfer(await call(endpoint, "POST"));
+  } catch {
+    waitingForTransfer = false;
+    importButton.disabled = false;
+    exportButton.disabled = false;
+    say("actionFailed");
+  }
+}
+
+importButton.addEventListener("click", () => startTransfer("import"));
+exportButton.addEventListener("click", () => startTransfer("export"));
+
 load();
+pollTransfer();

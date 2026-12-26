@@ -154,6 +154,16 @@ bookmarks_cancel = Cancelar
 bookmarks_delete = Remover dos favoritos
 bookmarks_load_failed = Não foi possível carregar os favoritos.
 bookmarks_action_failed = Não foi possível concluir a ação.
+bookmarks_import = Importar
+bookmarks_export = Exportar
+bookmarks_import_title = Importar favoritos
+bookmarks_export_title = Exportar favoritos
+bookmarks_html_filter = Favoritos HTML
+bookmarks_imported_one = 1 favorito importado.
+bookmarks_imported_many = favoritos importados.
+bookmarks_imported_none = Nenhum favorito novo para importar.
+bookmarks_exported_one = 1 favorito exportado.
+bookmarks_exported_many = favoritos exportados.
 
 # Sugestões da barra de endereço
 suggest_open_address = Abrir endereço

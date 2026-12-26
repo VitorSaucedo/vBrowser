@@ -6,6 +6,9 @@
 //!   newest first;
 //! - `POST bookmarks/api/rename?id=…&title=…` renames one;
 //! - `POST bookmarks/api/delete?id=…` deletes one;
+//! - `GET bookmarks/api/transfer` reports import/export dialog progress;
+//! - `POST bookmarks/api/import` opens a file dialog to import `bookmarks.html`;
+//! - `POST bookmarks/api/export` opens a save dialog to export `bookmarks.html`;
 //! - `GET newtab/api/bookmarks` lists the newest [`NEW_TAB_SHORTCUTS`].
 //!
 //! Only web pages (`http`, `https`) can be bookmarked. Nothing is saved
@@ -17,7 +20,9 @@ use std::rc::Rc;
 use vb_engine::{ApiCall, ApiMethod, ApiReply, InternalApi, Url};
 use vb_storage::{Bookmark, BookmarkId, Database, StorageError, Timestamp};
 
+use crate::bookmarks_transfer::BookmarkTransfer;
 use crate::json;
+use crate::settings_api::SettingsStore;
 
 /// Host of the bookmarks page.
 const PAGE: &str = "bookmarks";
@@ -59,14 +64,18 @@ struct Known {
 pub(crate) struct Bookmarks {
     /// `None` for a temporary profile: nothing can be bookmarked.
     database: Option<Rc<Database>>,
+    settings: Rc<SettingsStore>,
     known: Rc<RefCell<Option<Known>>>,
+    transfer: Rc<RefCell<BookmarkTransfer>>,
 }
 
 impl Bookmarks {
-    pub(crate) fn new(database: Option<Rc<Database>>) -> Self {
+    pub(crate) fn new(database: Option<Rc<Database>>, settings: Rc<SettingsStore>) -> Self {
         Self {
             database,
+            settings,
             known: Rc::default(),
+            transfer: Rc::default(),
         }
     }
 
@@ -165,9 +174,38 @@ impl Bookmarks {
                 Some(id) => self.change(|database| database.delete_bookmark(id)),
                 None => ApiReply::BadRequest,
             },
-            ("list" | "rename" | "delete", _) => ApiReply::BadRequest,
+            ("transfer", ApiMethod::Get) => self.transfer_status(),
+            ("import", ApiMethod::Post) => self.start_import(),
+            ("export", ApiMethod::Post) => self.start_export(),
+            ("list" | "rename" | "delete" | "transfer" | "import" | "export", _) => {
+                ApiReply::BadRequest
+            }
             _ => ApiReply::NotFound,
         }
+    }
+
+    fn transfer_status(&self) -> ApiReply {
+        let mut transfer = self.transfer.borrow_mut();
+        if transfer.poll(self.database.as_deref()) {
+            self.forget();
+        }
+        ApiReply::Json(transfer.status_json(self.database.is_some()))
+    }
+
+    fn start_import(&self) -> ApiReply {
+        let mut transfer = self.transfer.borrow_mut();
+        if self.database.is_some() {
+            transfer.start_import(self.settings.current().language);
+        }
+        ApiReply::Json(transfer.status_json(self.database.is_some()))
+    }
+
+    fn start_export(&self) -> ApiReply {
+        let mut transfer = self.transfer.borrow_mut();
+        if let Some(database) = self.database.as_deref() {
+            transfer.start_export(database, self.settings.current().language);
+        }
+        ApiReply::Json(transfer.status_json(self.database.is_some()))
     }
 }
 
@@ -224,7 +262,12 @@ mod tests {
     const URL: &str = "https://a.example/";
 
     fn bookmarks() -> Bookmarks {
-        Bookmarks::new(Some(Rc::new(Database::in_memory().unwrap())))
+        let database = Rc::new(Database::in_memory().unwrap());
+        let store = Rc::new(SettingsStore::new(
+            vb_storage::Settings::default(),
+            Some(Rc::clone(&database)),
+        ));
+        Bookmarks::new(Some(database), store)
     }
 
     fn call<'a>(
@@ -306,10 +349,15 @@ mod tests {
 
     #[test]
     fn a_temporary_profile_has_no_star() {
-        let bookmarks = Bookmarks::new(None);
+        let store = Rc::new(SettingsStore::new(vb_storage::Settings::default(), None));
+        let bookmarks = Bookmarks::new(None, store);
         assert_eq!(bookmarks.is_bookmarked(URL), None);
         bookmarks.toggle(URL, None, Timestamp(1));
         assert_eq!(listed(&bookmarks, ""), r#"{"bookmarks":[]}"#);
+        assert_eq!(
+            json(bookmarks.call(&call(PAGE, "transfer", ApiMethod::Get, &[]))),
+            r#"{"available":false,"state":"idle","result":null}"#
+        );
     }
 
     #[test]
