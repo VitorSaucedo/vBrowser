@@ -8,6 +8,12 @@ pub enum SearchProvider {
     Google,
     /// DuckDuckGo.
     DuckDuckGo,
+    /// Startpage.
+    Startpage,
+    /// Brave Search.
+    Brave,
+    /// Qwant.
+    Qwant,
 }
 
 /// Whether ads and trackers are blocked.
@@ -153,6 +159,9 @@ pub(super) fn parse_search(value: &str) -> Option<SearchProvider> {
     match value {
         "google" => Some(SearchProvider::Google),
         "duckduckgo" => Some(SearchProvider::DuckDuckGo),
+        "startpage" => Some(SearchProvider::Startpage),
+        "brave" => Some(SearchProvider::Brave),
+        "qwant" => Some(SearchProvider::Qwant),
         _ => None,
     }
 }

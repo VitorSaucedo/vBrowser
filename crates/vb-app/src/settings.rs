@@ -75,6 +75,9 @@ pub(crate) fn search_engine(provider: SearchProvider) -> SearchEngine {
     match provider {
         SearchProvider::Google => SearchEngine::Google,
         SearchProvider::DuckDuckGo => SearchEngine::DuckDuckGo,
+        SearchProvider::Startpage => SearchEngine::Startpage,
+        SearchProvider::Brave => SearchEngine::Brave,
+        SearchProvider::Qwant => SearchEngine::Qwant,
     }
 }
 

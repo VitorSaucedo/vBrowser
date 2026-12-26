@@ -87,6 +87,9 @@ fn search_hint_key(search: SearchEngine) -> &'static str {
     match search {
         SearchEngine::Google => "search_hint_google",
         SearchEngine::DuckDuckGo => "search_hint_duckduckgo",
+        SearchEngine::Startpage => "search_hint_startpage",
+        SearchEngine::Brave => "search_hint_brave",
+        SearchEngine::Qwant => "search_hint_qwant",
     }
 }
 
