@@ -36,6 +36,12 @@ impl Running {
                 let start = self.start_page.clone();
                 self.tabs.duplicate(engine, tab, start, now);
             }
+            Action::SuspendTab(tab) => {
+                self.tabs.suspend_tab(engine, tab);
+            }
+            Action::SuspendOtherTabs(tab) => {
+                self.tabs.suspend_others(engine, tab);
+            }
             Action::CloseOtherTabs(tab) => self.tabs.close_others(engine, tab, now),
             Action::CloseTabsToRight(tab) => self.tabs.close_to_right(engine, tab, now),
             Action::ReopenClosedTab => {

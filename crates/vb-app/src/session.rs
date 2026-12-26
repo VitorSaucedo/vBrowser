@@ -165,6 +165,8 @@ fn action_changes(action: &Action) -> bool {
         | Action::ResetZoom
         | Action::SetPopupsAllowed(_)
         | Action::ReloadTab(_)
+        | Action::SuspendTab(_)
+        | Action::SuspendOtherTabs(_)
         | Action::SetSiteBlocking { .. } => false,
     }
 }
@@ -256,6 +258,8 @@ mod tests {
             Action::ToggleBookmark,
             Action::ResetZoom,
             Action::SetPopupsAllowed(true),
+            Action::SuspendTab(vb_tabs::TabIds::default().next_id()),
+            Action::SuspendOtherTabs(vb_tabs::TabIds::default().next_id()),
             Action::SetSiteBlocking {
                 site: vb_storage::Site::from_host("a.example").unwrap(),
                 blocking: vb_storage::Blocking::Off,
