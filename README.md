@@ -76,15 +76,23 @@ Spotify), on downloads or on very complex sites. See the [limitations](#limitati
   connection and with verification, before replacing the ones in use.
 - **Pop-up windows blocked,** unless you have just clicked on the page or have allowed the
   site.
+- **Tracking parameter cleaner:** strips `utm_*`, `fbclid`, `gclid` and similar campaign
+  parameters from addresses before opening them (toggleable in settings).
+- **Insecure HTTP indicator:** shows a warning icon in the address bar on unencrypted remote
+  `http://` pages.
 - **History under your control:** visits older than 90 days are deleted automatically, and
   the history can be turned off or cleared at once.
-- **Temporary profile:** with `--temporary-profile`, the browser opens and keeps nothing.
+- **Private windows & temporary profiles:** press `Ctrl+Shift+N` (or use `--temporary-profile`)
+  to open an isolated window that keeps nothing.
 
 ### Lightness
 
-- **Idle tabs sleep.** A tab unused for 20 minutes is suspended and frees its memory. It
+- **Idle tabs sleep — automatically or on demand.** A tab unused for 20 minutes is suspended
+  and frees its memory, and you can also suspend any tab or all other tabs from its menu. It
   comes back when clicked. There is also a limit on tabs active at the same time (6 by
   default). Both values can be changed.
+- **One browser process per profile.** Clicking links in other apps opens a new tab in the
+  running window instead of launching a second Servo instance.
 - **Blocking saves memory too.** On news sites full of ads, eight open tabs used less than
   half the memory with blocking on (about 2 GB instead of 4.5 GB, as measured by the
   project).
@@ -97,17 +105,20 @@ Spotify), on downloads or on very complex sites. See the [limitations](#limitati
   <img src="docs/images/find-in-page.png" alt="Find in page open in the top right corner, showing match 2 of 5 for the word server on a Wikipedia page">
 </p>
 
-- **A single, compact bar:** tabs and address on the same line, leaving more room for the
-  page.
+- **A single, compact bar:** tabs, address and a quick "V" main menu on the same line,
+  leaving more room for the page.
 - **Find in page** (Ctrl+F), which ignores accents and case: "cafe" finds "Café".
-- **Bookmarks** with the star in the bar or Ctrl+D, and a page to organize them.
-- **Suggestions while you type,** from your own history and bookmarks.
+- **Bookmarks** with the star in the bar or Ctrl+D, a page to organize them, and HTML
+  import/export.
+- **Accent-insensitive search & suggestions** in history, bookmarks and the address bar.
 - **Light theme, dark theme, or the same as the system.** In the dark theme, sites that have
-  a dark version use it too.
+  a dark version use it too, with an optional forced dark mode for light-only sites in
+  settings.
 - **Zoom per site:** the zoom you choose for a site is remembered.
-- **Tabs:** reopen the last one closed (Ctrl+Shift+T), drag to reorder, open links in the
-  background with the middle button, and go back to the tabs from last time, if you want.
-- **Search with Google or DuckDuckGo,** as you choose.
+- **Tabs:** pin important tabs as compact icon chips, suspend tabs on demand, reopen the
+  last one closed (Ctrl+Shift+T), drag to reorder, open links in the background with the
+  middle button, and go back to the tabs from last time, if you want.
+- **Search with Google, DuckDuckGo, Startpage, Brave Search or Qwant,** as you choose.
 - **English or Brazilian Portuguese,** switched in the settings without restarting.
 
 <p align="center">
@@ -119,11 +130,12 @@ Spotify), on downloads or on very complex sites. See the [limitations](#limitati
 | Shortcut | Action |
 |---|---|
 | Ctrl+T / Ctrl+W | New tab / close tab |
+| Ctrl+Shift+N | New private window |
 | Ctrl+Shift+T | Reopen the last closed tab |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next tab / previous tab |
 | Ctrl+1 … Ctrl+8, Ctrl+9 | Go to a tab by number / to the last one |
-| Ctrl+L | Go to the address bar |
-| Ctrl+F, F3 | Find in page / next match |
+| Ctrl+L, Alt+D, F6 | Go to the address bar |
+| Ctrl+F, F3 or Ctrl+G / Shift+F3 or Ctrl+Shift+G | Find in page / next match / previous match |
 | Ctrl+D | Add to or remove from bookmarks |
 | Ctrl+Shift+O / Ctrl+H | Bookmarks / history |
 | Ctrl+, | Settings |
@@ -189,21 +201,21 @@ version at a time, testing everything. This means that:
 The files are on the [releases](https://github.com/VitorSaucedo/vBrowser/releases) page.
 Choose one of them:
 
-**Any Linux distribution (AppImage).** Download `Vbrowser-0.1.2-x86_64.AppImage`, make it
+**Any Linux distribution (AppImage).** Download `Vbrowser-0.2.0-x86_64.AppImage`, make it
 executable and open it:
 
 ```bash
-chmod +x Vbrowser-0.1.2-x86_64.AppImage
-./Vbrowser-0.1.2-x86_64.AppImage
+chmod +x Vbrowser-0.2.0-x86_64.AppImage
+./Vbrowser-0.2.0-x86_64.AppImage
 ```
 
 To have it in the applications menu, use an AppImage manager, such as Gear Lever.
 
-**Arch Linux and derivatives.** Download `vbrowser-0.1.2-1-x86_64.pkg.tar.zst` and install
+**Arch Linux and derivatives.** Download `vbrowser-0.2.0-1-x86_64.pkg.tar.zst` and install
 it with:
 
 ```bash
-sudo pacman -U vbrowser-0.1.2-1-x86_64.pkg.tar.zst
+sudo pacman -U vbrowser-0.2.0-1-x86_64.pkg.tar.zst
 ```
 
 Vbrowser appears in the applications menu. You can also build the package from source, with

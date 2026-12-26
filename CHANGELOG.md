@@ -7,6 +7,63 @@ Every relevant change to Vbrowser is recorded here. The format follows
 [Semantic Versioning](https://semver.org/). While the project is experimental, versions stay
 at `0.x.y`.
 
+## [0.2.0] - 2026-12-26
+
+### Added
+
+- **Main menu on the brand "V" button:** quick access to new tab, new private window,
+  bookmarks, history, find in page, full screen, settings and the version number.
+- **Private window from the interface:** `Ctrl+Shift+N` or the main menu opens an isolated
+  `--temporary-profile` window that keeps nothing on disk.
+- **Pinned tabs:** pin or unpin tabs from the tab menu; pinned tabs sit on the left as
+  compact icon-only chips, stay protected from "Close other tabs" and "Close tabs to the
+  right", and come back pinned when session restore is enabled.
+- **Manual tab suspension:** suspend a tab or all other tabs on demand from the tab context
+  menu, with a subtle visual indicator and tooltip on suspended tabs.
+- **Built-in features (`vb-features`):** toggleable features in `vbrowser://settings` with
+  stated memory costs (ADR 0030):
+  - **Tracking parameter cleaner** (on by default, 0 KB): strips `utm_*`, `fbclid`, `gclid`
+    and similar marketing parameters from web addresses before navigating.
+  - **Forced dark mode on light sites** (off by default, ~16 KB): inverts light-only web
+    pages when the browser is in dark mode while leaving pages that declare `color-scheme:
+    dark` and media elements natural.
+- **More privacy-friendly search engines:** Startpage, Brave Search and Qwant alongside
+  Google and DuckDuckGo.
+- **Bookmarks import and export:** import and export standard Netscape HTML bookmark files
+  from `vbrowser://bookmarks` using native file dialogs.
+- **Accent-insensitive search in history, bookmarks and address bar suggestions:** typing
+  "cafe" or "programacao" now matches "Café" and "Programação".
+- **Single-instance profile protection (ADR 0028):** clicking a link in another application
+  forwards it as a new tab to the already running window instead of starting a second Servo
+  process on the same profile.
+- **CLI options:** `--help`, `--version` and `--profile <DIR>` to choose a custom profile
+  directory.
+- **Insecure connection indicator:** a warning icon in the address bar on remote unencrypted
+  `http://` pages.
+- **Extra shortcuts:** `Alt+D` and `F6` to focus the address bar; `Ctrl+G` and
+  `Ctrl+Shift+G` for next/previous find match.
+
+### Changed
+
+- **Filter list updater follows HTTPS redirects:** up to 3 HTTPS-only redirects are followed
+  when checking for list updates, while downgrades to plain HTTP are refused.
+- **`scripts/compare-memory.sh`** now builds and runs in `--release` mode by default.
+- Added GitHub Actions CI for pure-crate checks and a `deny.toml` policy for `cargo-deny`.
+
+### Performance
+
+- **Dropped Servo's unused `devtools` feature (ADR 0029):** smaller compile surface and no
+  unused devtools hooks in Servo's net, script and constellation threads.
+- **Faster history & session storage:** added a composite `(url, visited_at)` SQLite index
+  and deduplicated session writes so typing and non-tab UI actions no longer trigger
+  redundant disk writes.
+
+### Security
+
+- **Content-Security-Policy on internal `vbrowser://` pages:** locks internal HTML pages to
+  bundled `vbrowser:` scripts, styles, fonts and API endpoints with no inline scripts or
+  external network access.
+
 ## [0.1.2] - 2026-12-20
 
 ### Security
@@ -63,6 +120,7 @@ First public version, built on Servo 0.9.0.
 Video and audio do not play, downloads do not work and complex sites may fail. The full list
 is in the README's [Limitations](README.md#limitations) section.
 
+[0.2.0]: https://github.com/VitorSaucedo/vBrowser/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/VitorSaucedo/vBrowser/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/VitorSaucedo/vBrowser/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/VitorSaucedo/vBrowser/releases/tag/v0.1.0

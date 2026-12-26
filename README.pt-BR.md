@@ -77,15 +77,23 @@ Spotify), de downloads ou de sites muito complexos. Veja as [limitações](#limi
   segura e com verificação, antes de substituir as que estão em uso.
 - **Janelas pop-up bloqueadas,** a não ser que você tenha acabado de clicar na página ou que
   tenha liberado o site.
+- **Limpeza de parâmetros de rastreamento:** remove `utm_*`, `fbclid`, `gclid` e similares
+  dos endereços antes de abri-los (ligável nas configurações).
+- **Aviso de HTTP inseguro:** mostra um ícone de alerta na barra de endereço em páginas
+  remotas `http://` sem criptografia.
 - **Histórico sob seu controle:** visitas com mais de 90 dias são apagadas sozinhas, e o
   histórico pode ser desligado ou apagado de uma vez.
-- **Perfil temporário:** com `--temporary-profile`, o navegador abre sem guardar nada.
+- **Janela privada e perfil temporário:** pressione `Ctrl+Shift+N` (ou use
+  `--temporary-profile`) para abrir uma janela isolada que não guarda nada.
 
 ### Leveza
 
-- **Abas paradas dormem.** Uma aba sem uso há 20 minutos é suspensa e libera a memória. Ela
-  volta ao ser clicada. Também há um limite de abas ativas ao mesmo tempo (6 por padrão).
-  Os dois valores podem ser ajustados.
+- **Abas paradas dormem — sozinhas ou sob demanda.** Uma aba sem uso há 20 minutos é
+  suspensa e libera a memória, e você também pode suspender uma aba ou todas as outras pelo
+  menu dela. Ela volta ao ser clicada. Também há um limite de abas ativas ao mesmo tempo
+  (6 por padrão). Os dois valores podem ser ajustados.
+- **Um processo por perfil.** Clicar em links em outros aplicativos abre uma nova aba na
+  janela já aberta em vez de iniciar outro processo do Servo.
 - **Bloquear também economiza.** Em portais de notícias cheios de anúncios, oito abas
   abertas usaram menos da metade da memória com o bloqueio ligado (cerca de 2 GB em vez de
   4,5 GB, em medição do projeto).
@@ -98,17 +106,20 @@ Spotify), de downloads ou de sites muito complexos. Veja as [limitações](#limi
   <img src="docs/images/busca.png" alt="A busca na página aberta no canto superior direito, mostrando 2 de 5 ocorrências da palavra servidor numa página da Wikipédia">
 </p>
 
-- **Barra única e compacta:** abas e endereço na mesma linha, deixando mais espaço para a
-  página.
+- **Barra única e compacta:** abas, endereço e o menu principal "V" na mesma linha, deixando
+  mais espaço para a página.
 - **Busca na página** (Ctrl+F), que ignora acentos e maiúsculas: "acao" encontra "ação".
-- **Favoritos** com a estrela da barra ou Ctrl+D, e uma página para organizá-los.
-- **Sugestões ao digitar,** vindas do seu histórico e dos seus favoritos.
+- **Favoritos** com a estrela da barra ou Ctrl+D, página para organizá-los e
+  importação/exportação em HTML.
+- **Busca e sugestões sem acentos** no histórico, nos favoritos e na barra de endereço.
 - **Tema claro, escuro ou igual ao do sistema.** No tema escuro, os sites que têm versão
-  escura também a usam.
+  escura também a usam, e há um modo escuro forçado opcional nas configurações para sites
+  só claros.
 - **Zoom por site:** o zoom escolhido para um site é lembrado.
-- **Abas:** reabrir a última fechada (Ctrl+Shift+T), arrastar para reordenar, abrir links
-  em segundo plano com o botão do meio, e voltar às abas da última vez, se você quiser.
-- **Busca pelo Google ou pelo DuckDuckGo,** à sua escolha.
+- **Abas:** fixe abas importantes como chips compactos só com ícone, suspenda abas quando
+  quiser, reabra a última fechada (Ctrl+Shift+T), arraste para reordenar, abra links em
+  segundo plano com o botão do meio e volte às abas da última vez, se quiser.
+- **Busca pelo Google, DuckDuckGo, Startpage, Brave Search ou Qwant,** à sua escolha.
 - **Inglês ou português do Brasil,** com troca nas configurações, sem reiniciar.
 
 <p align="center">
@@ -120,11 +131,12 @@ Spotify), de downloads ou de sites muito complexos. Veja as [limitações](#limi
 | Atalho | Ação |
 |---|---|
 | Ctrl+T / Ctrl+W | Nova aba / fechar aba |
+| Ctrl+Shift+N | Nova janela privada |
 | Ctrl+Shift+T | Reabrir a última aba fechada |
 | Ctrl+Tab / Ctrl+Shift+Tab | Próxima aba / aba anterior |
 | Ctrl+1 … Ctrl+8, Ctrl+9 | Ir para a aba pelo número / para a última |
-| Ctrl+L | Ir para a barra de endereço |
-| Ctrl+F, F3 | Buscar na página / próxima ocorrência |
+| Ctrl+L, Alt+D, F6 | Ir para a barra de endereço |
+| Ctrl+F, F3 ou Ctrl+G / Shift+F3 ou Ctrl+Shift+G | Buscar na página / próxima / anterior |
 | Ctrl+D | Adicionar ou remover dos favoritos |
 | Ctrl+Shift+O / Ctrl+H | Favoritos / histórico |
 | Ctrl+, | Configurações |
@@ -193,21 +205,21 @@ Escolha um deles:
 > Desde a versão 0.1.1, o Vbrowser abre em inglês. Para usar em português, abra as
 > configurações (Ctrl+,) e escolha "Português (Brasil)" em "Language / Idioma".
 
-**Qualquer distribuição Linux (AppImage).** Baixe `Vbrowser-0.1.2-x86_64.AppImage`, dê
+**Qualquer distribuição Linux (AppImage).** Baixe `Vbrowser-0.2.0-x86_64.AppImage`, dê
 permissão de execução e abra:
 
 ```bash
-chmod +x Vbrowser-0.1.2-x86_64.AppImage
-./Vbrowser-0.1.2-x86_64.AppImage
+chmod +x Vbrowser-0.2.0-x86_64.AppImage
+./Vbrowser-0.2.0-x86_64.AppImage
 ```
 
 Se quiser que ele apareça no menu de aplicativos, use um gerenciador de AppImages, como o
 Gear Lever.
 
-**Arch Linux e derivados.** Baixe `vbrowser-0.1.2-1-x86_64.pkg.tar.zst` e instale com:
+**Arch Linux e derivados.** Baixe `vbrowser-0.2.0-1-x86_64.pkg.tar.zst` e instale com:
 
 ```bash
-sudo pacman -U vbrowser-0.1.2-1-x86_64.pkg.tar.zst
+sudo pacman -U vbrowser-0.2.0-1-x86_64.pkg.tar.zst
 ```
 
 O Vbrowser aparece no menu de aplicativos. Também dá para montar o pacote a partir do
