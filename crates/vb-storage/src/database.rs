@@ -60,6 +60,8 @@ const MIGRATIONS: &[&str] = &[
     // 9: folded URL + title text for accent-insensitive search.
     "ALTER TABLE visits ADD COLUMN search_text TEXT NOT NULL DEFAULT '';
     ALTER TABLE bookmarks ADD COLUMN search_text TEXT NOT NULL DEFAULT '';",
+    // 10: remember pinned tabs across restarts.
+    "ALTER TABLE session_tabs ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;",
 ];
 
 /// Zero-based index of migration 9 in [`MIGRATIONS`].
@@ -284,7 +286,7 @@ mod tests {
             error,
             StorageError::NewerSchema {
                 found: 99,
-                known: 9
+                known: 10
             }
         ));
         let version: u32 = Connection::open(&path)
