@@ -273,6 +273,8 @@ mod tests {
             "suspend_after_minutes",
             "max_live_tabs",
             "suggestions",
+            "tracking_params",
+            "force_dark",
         ] {
             assert!(html.contains(&format!(r#"name="{name}""#)), "{name}");
         }

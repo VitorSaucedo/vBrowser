@@ -194,6 +194,11 @@ texts! {
     FullScreen => "full_screen",
     NewPrivateWindow => "new_private_window",
     ConnectionInsecure => "connection_insecure",
+    SettingsFeatures => "settings_features",
+    SettingsTrackingParams => "settings_tracking_params",
+    SettingsTrackingParamsHint => "settings_tracking_params_hint",
+    SettingsForceDark => "settings_force_dark",
+    SettingsForceDarkHint => "settings_force_dark_hint",
 }
 
 impl Text {

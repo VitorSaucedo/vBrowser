@@ -12,6 +12,7 @@ mod error;
 mod favicon;
 mod filter;
 mod find;
+mod force_dark;
 mod input;
 mod internal;
 mod js;

@@ -6,7 +6,8 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use vb_engine::SearchEngine;
-use vb_storage::{Blocking, SearchProvider, Settings};
+use vb_features::{FeatureId, FeatureRegistry};
+use vb_storage::{Blocking, ForceDarkSetting, SearchProvider, Settings, TrackingParamsSetting};
 use vb_tabs::SuspensionPolicy;
 
 use crate::filters::Filters;
@@ -89,6 +90,20 @@ pub(crate) fn suspension_policy(settings: &Settings) -> SuspensionPolicy {
     }
 }
 
+/// Built-in features enabled by `settings`.
+pub(crate) fn features(settings: &Settings) -> FeatureRegistry {
+    let mut registry = FeatureRegistry::new();
+    registry.set_enabled(
+        FeatureId::TrackingParams,
+        settings.tracking_params == TrackingParamsSetting::On,
+    );
+    registry.set_enabled(
+        FeatureId::ForceDark,
+        settings.force_dark == ForceDarkSetting::On,
+    );
+    registry
+}
+
 #[cfg(test)]
 mod tests {
     use vb_storage::{IdleMinutes, LiveTabs};
@@ -100,6 +115,9 @@ mod tests {
         let defaults = Settings::default();
         assert_eq!(search_engine(defaults.search), SearchEngine::Google);
         assert_eq!(suspension_policy(&defaults), SuspensionPolicy::DEFAULT);
+        let default_features = features(&defaults);
+        assert!(default_features.is_enabled(FeatureId::TrackingParams));
+        assert!(!default_features.is_enabled(FeatureId::ForceDark));
     }
 
     #[test]
@@ -111,10 +129,15 @@ mod tests {
         let settings = Settings {
             suspend_after: IdleMinutes::new(90).unwrap(),
             max_live_tabs: LiveTabs::new(2).unwrap(),
+            tracking_params: TrackingParamsSetting::Off,
+            force_dark: ForceDarkSetting::On,
             ..Settings::default()
         };
         let policy = suspension_policy(&settings);
         assert_eq!(policy.idle_after, Duration::from_secs(90 * 60));
         assert_eq!(policy.max_live, 2);
+        let mapped = features(&settings);
+        assert!(!mapped.is_enabled(FeatureId::TrackingParams));
+        assert!(mapped.is_enabled(FeatureId::ForceDark));
     }
 }

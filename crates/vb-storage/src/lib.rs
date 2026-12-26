@@ -26,8 +26,9 @@ pub use history::{HistoryQuery, Timestamp, Visit, VisitId};
 pub use profile::{Os, Profile, ProfileError};
 pub use session::SessionTab;
 pub use settings::{
-    AddressSuggestions, Appearance, Blocking, FilterUpdates, HistoryRecording, IdleMinutes,
-    Language, LiveTabs, SearchProvider, SettingError, Settings, Startup,
+    AddressSuggestions, Appearance, Blocking, FilterUpdates, ForceDarkSetting, HistoryRecording,
+    IdleMinutes, Language, LiveTabs, SearchProvider, SettingError, Settings, Startup,
+    TrackingParamsSetting,
 };
 pub use sites::Site;
 pub use suggestions::VisitedPage;

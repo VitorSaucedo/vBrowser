@@ -19,6 +19,7 @@ use crate::api::InternalApi;
 use crate::controls::{ControlAnswer, ControlChange, ControlId, Controls};
 use crate::cosmetic::{Cosmetics, ElementHider};
 use crate::filter::{self, FilterDecision, RequestFilter, ResourceRequest};
+use crate::force_dark::ForceDarkStyles;
 use crate::popups::Popups;
 
 mod internal_load;
@@ -38,6 +39,8 @@ pub(crate) struct Pages {
     scheme: Cell<Scheme>,
     filter: Rc<dyn RequestFilter>,
     cosmetics: Cosmetics,
+    /// Forced dark stylesheet injected on light-only web pages when enabled.
+    force_dark: ForceDarkStyles,
     /// Controls pages asked to show and the user has not answered yet.
     controls: Controls,
     /// Requests blocked per page since its last navigation started.
@@ -71,6 +74,7 @@ impl Pages {
             scheme: Cell::default(),
             filter,
             cosmetics: Cosmetics::new(hider),
+            force_dark: ForceDarkStyles::default(),
             controls: Controls::default(),
             blocked: RefCell::default(),
             documents: RefCell::default(),
@@ -109,6 +113,11 @@ impl Pages {
         }
     }
 
+    /// Sets or removes the forced dark stylesheet on light-only web pages.
+    pub(crate) fn set_force_dark(&self, css: Option<&str>) {
+        self.force_dark.set(css, &self.all());
+    }
+
     /// Stores a new web view, hidden until the app activates it.
     pub(crate) fn insert(&self, webview: WebView) -> PageId {
         webview.hide();
@@ -131,6 +140,7 @@ impl Pages {
     pub(crate) fn remove(&self, page: PageId) -> Option<WebView> {
         self.blocked.borrow_mut().remove(&page.0);
         self.cosmetics.forget(page.0);
+        self.force_dark.forget(page.0);
         self.controls.forget_page(page.0);
         self.popups.forget(page.0);
         self.views.borrow_mut().remove(&page.0)
@@ -153,6 +163,8 @@ impl Pages {
     /// [`Pages::next_cosmetic_deadline`] passes.
     pub(crate) fn run_cosmetics(&self) {
         self.cosmetics
+            .run(|id| self.views.borrow().get(&id).cloned());
+        self.force_dark
             .run(|id| self.views.borrow().get(&id).cloned());
     }
 
@@ -248,6 +260,7 @@ impl WebViewDelegate for Pages {
             self.blocked.borrow_mut().remove(&webview.id());
         }
         self.cosmetics.on_load_status(&webview, status);
+        self.force_dark.on_load_status(&webview, status);
         if status == LoadStatus::Complete {
             self.report(EngineEvent::PageLoaded(PageId(webview.id())));
         } else {

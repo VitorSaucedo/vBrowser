@@ -9,6 +9,7 @@ use vb_engine::{
     ControlAnswer, Engine, EngineConfig, EngineWaker, PageId, ScaleFactor, SearchEngine,
     SurfaceSize, WebAddress,
 };
+use vb_features::FeatureRegistry;
 use vb_storage::Blocking;
 use vb_theme::Scheme;
 use winit::dpi::PhysicalSize;
@@ -17,6 +18,7 @@ use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
 use winit::window::{Window, WindowAttributes, WindowId};
 
 mod control;
+mod features;
 mod find;
 mod frame;
 mod gestures;
@@ -87,6 +89,8 @@ pub(crate) struct Running {
     search: SearchEngine,
     /// Settings changed by the settings page, applied as they arrive.
     live: LiveSettings,
+    /// Built-in toggleable features (URL tracking cleaner, forced dark mode).
+    features: FeatureRegistry,
     /// Records visits and serves the history page.
     history: History,
     /// The star in the bar; also serves the bookmarks page.
@@ -244,6 +248,7 @@ impl Running {
             tabs: BrowserTabs::new(settings::suspension_policy(&store.current())),
             start_page,
             search,
+            features: settings::features(&store.current()),
             live: LiveSettings::new(store, shield, filters.clone(), choices),
             history,
             bookmarks,
@@ -302,6 +307,7 @@ impl Running {
             self.search = settings::search_engine(changed.search);
             self.tabs.set_policy(settings::suspension_policy(&changed));
             self.apply_scheme(changed.appearance);
+            self.apply_features(&changed);
             self.apply_language(changed.language);
             self.session.set_startup(changed.startup);
         }

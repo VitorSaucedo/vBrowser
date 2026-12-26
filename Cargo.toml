@@ -13,6 +13,7 @@ license = "MPL-2.0"
 [workspace.dependencies]
 # Internal crates
 vb-engine = { path = "crates/vb-engine" }
+vb-features = { path = "crates/vb-features" }
 vb-tabs = { path = "crates/vb-tabs" }
 vb-shield = { path = "crates/vb-shield" }
 vb-storage = { path = "crates/vb-storage" }

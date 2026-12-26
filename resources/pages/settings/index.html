@@ -65,6 +65,14 @@
       </section>
 
       <section>
+        <h2>{{settings_features}}</h2>
+        <label class="choice"><input type="checkbox" name="tracking_params"> {{settings_tracking_params}}</label>
+        <p class="hint">{{settings_tracking_params_hint}}</p>
+        <label class="choice"><input type="checkbox" name="force_dark"> {{settings_force_dark}}</label>
+        <p class="hint">{{settings_force_dark_hint}}</p>
+      </section>
+
+      <section>
         <h2>{{settings_filters}}</h2>
         <ul id="filter-lists" class="sites lists"
             data-date-format="{{date_format}}"
