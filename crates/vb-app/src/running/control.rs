@@ -106,7 +106,7 @@ impl Running {
 
     pub(super) fn run_command(&mut self, command: Command) {
         tracing::debug!(?command, "shortcut");
-        self.session.mark_changed();
+        self.session.on_command(command);
         match command {
             Command::NewTab => self.new_tab(),
             Command::CloseTab => {
@@ -175,8 +175,7 @@ impl Running {
     }
 
     pub(super) fn perform(&mut self, action: Action) {
-        // Most actions move, open, close or show tabs; saving is cheap.
-        self.session.mark_changed();
+        self.session.on_action(&action);
         if self.tab_menu(&action) {
             return;
         }
