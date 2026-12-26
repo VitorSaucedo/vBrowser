@@ -25,18 +25,20 @@ frames and the v2 visibility checks). Two more facts weigh on the choice:
 
 ## Decision
 
-`vb-engine` starts Servo with its defaults plus the 16 features that only
+`vb-engine` starts Servo with its defaults plus the 15 features that only
 make more sites work (`preferences::servo_preferences`):
 
 - APIs: IntersectionObserver, IndexedDB, CSS Font Loading (FontFace),
   `document.execCommand`, File and Directory Entries, Storage Manager,
-  Sanitizer, OffscreenCanvas, WebGL2;
+  Sanitizer, OffscreenCanvas;
 - CSS: `aspect-ratio` on non-replaced boxes, `backdrop-filter`, multi-column
   layout, container queries, elliptical corners, variable fonts, writing
   modes.
 
 Kept off:
 
+- WebGL2: WebGL is compiled out (ADR 0001, README) to save memory (pillar 1)
+  and avoid widening the fingerprinting surface (pillar 2).
 - Clipboard API: reads the clipboard without permission (pillar 2).
 - WebGPU: large GPU and memory cost for few sites (pillar 1).
 - Notifications, Permissions API, `registerProtocolHandler`: need a
@@ -55,7 +57,6 @@ Kept off:
 - Experimental code runs on every page that uses these features: when a site
   breaks, the console log (`RUST_LOG=vb_engine::console=debug`) and this list
   are the first places to look.
-- WebGL2 widens the fingerprinting surface a little, as WebGL already does.
 - Each Servo update (GIT-07) must recheck this list: features may become
   default (the `they_were_off_by_default` test notices) or get fixed, such as
   the clipboard permission check.
