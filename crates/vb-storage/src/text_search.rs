@@ -1,4 +1,5 @@
-//! Text searches over stored addresses and titles, as SQL `LIKE` patterns.
+//! Text searches over stored addresses and titles, as folded SQL `LIKE`
+//! patterns that ignore case and common Latin accents.
 //!
 //! The text comes from the user and the columns from the web (SEG-03): both
 //! only ever meet as bound parameters, with `LIKE` wildcards escaped.
@@ -7,11 +8,78 @@
 /// pasted paragraph cannot build a huge query.
 const MAX_TERMS: usize = 6;
 
-/// A `LIKE` pattern matching `text` anywhere, with its wildcards escaped.
-pub(crate) fn like_pattern(text: &str) -> String {
-    let mut pattern = String::with_capacity(text.len() + 2);
-    pattern.push('%');
+/// Lowercases `text` and strips Latin diacritics and combining marks so
+/// searches like `"cafe"` match `"Café"` and `"sao"` matches `"São"`.
+///
+/// ```
+/// use vb_storage::fold_text;
+/// assert_eq!(fold_text("Café em São Paulo"), "cafe em sao paulo");
+/// assert_eq!(fold_text("Ação & MÜNCHEN"), "acao & munchen");
+/// ```
+pub fn fold_text(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
     for character in text.chars() {
+        // Skip combining diacritical marks (decomposed NFD accents).
+        if matches!(character, '\u{0300}'..='\u{036f}') {
+            continue;
+        }
+        if character.is_ascii() {
+            out.push(character.to_ascii_lowercase());
+            continue;
+        }
+        for lower in character.to_lowercase() {
+            out.push(fold_latin(lower));
+        }
+    }
+    out
+}
+
+/// Maps common lowercase Latin letters with diacritics to their ASCII base.
+fn fold_latin(character: char) -> char {
+    match character {
+        'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą' => 'a',
+        'ç' | 'ć' | 'ĉ' | 'ċ' | 'č' => 'c',
+        'ď' | 'đ' => 'd',
+        'è' | 'é' | 'ê' | 'ë' | 'ē' | 'ĕ' | 'ė' | 'ę' | 'ě' => 'e',
+        'ĝ' | 'ğ' | 'ġ' | 'ģ' => 'g',
+        'ĥ' | 'ħ' => 'h',
+        'ì' | 'í' | 'î' | 'ï' | 'ĩ' | 'ī' | 'ĭ' | 'į' | 'ı' => 'i',
+        'ĵ' => 'j',
+        'ķ' => 'k',
+        'ĺ' | 'ļ' | 'ľ' | 'ŀ' | 'ł' => 'l',
+        'ñ' | 'ń' | 'ņ' | 'ň' => 'n',
+        'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø' | 'ō' | 'ŏ' | 'ő' => 'o',
+        'ŕ' | 'ŗ' | 'ř' => 'r',
+        'ś' | 'ŝ' | 'ş' | 'š' => 's',
+        'ţ' | 'ť' | 'ŧ' => 't',
+        'ù' | 'ú' | 'û' | 'ü' | 'ũ' | 'ū' | 'ŭ' | 'ů' | 'ű' | 'ų' => 'u',
+        'ŵ' => 'w',
+        'ý' | 'ÿ' | 'ŷ' => 'y',
+        'ź' | 'ż' | 'ž' => 'z',
+        other => other,
+    }
+}
+
+/// Combines folded `url` and optional `title` for storage in `search_text`.
+/// Uses `\n` between the two so single-phrase searches cannot span across
+/// the end of the URL into the start of the title.
+pub(crate) fn search_text(url: &str, title: Option<&str>) -> String {
+    let mut folded = fold_text(url);
+    if let Some(title) = title
+        && !title.is_empty()
+    {
+        folded.push('\n');
+        folded.push_str(&fold_text(title));
+    }
+    folded
+}
+
+/// A `LIKE` pattern matching folded `text` anywhere, with its wildcards escaped.
+pub(crate) fn like_pattern(text: &str) -> String {
+    let folded = fold_text(text);
+    let mut pattern = String::with_capacity(folded.len() + 2);
+    pattern.push('%');
+    for character in folded.chars() {
         if matches!(character, '%' | '_' | '\\') {
             pattern.push('\\');
         }
@@ -21,8 +89,8 @@ pub(crate) fn like_pattern(text: &str) -> String {
     pattern
 }
 
-/// The words of a search: a row matches when every word appears in one of
-/// the searched columns (ASCII letters in any case).
+/// The words of a search: a row matches when every folded word appears in one
+/// of the searched columns.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Terms(Vec<String>);
 
@@ -72,15 +140,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn accents_and_case_are_folded() {
+        assert_eq!(fold_text("Café"), "cafe");
+        assert_eq!(fold_text("São Paulo — Notícias"), "sao paulo — noticias");
+        assert_eq!(fold_text("AÇÃO MÜNCHEN naïve"), "acao munchen naive");
+        // Decomposed NFD form (`e` + combining acute accent).
+        assert_eq!(fold_text("Cafe\u{0301}"), "cafe");
+    }
+
+    #[test]
     fn wildcards_are_escaped() {
         assert_eq!(like_pattern("50%_a\\b"), "%50\\%\\_a\\\\b%");
         assert_eq!(like_pattern(""), "%%");
+        assert_eq!(like_pattern("Café"), "%cafe%");
     }
 
     #[test]
     fn words_are_split_on_white_space() {
-        let terms = Terms::new("  rust \t docs ");
-        assert_eq!(terms.patterns(), ["%rust%", "%docs%"]);
+        let terms = Terms::new("  Rust \t Café ");
+        assert_eq!(terms.patterns(), ["%rust%", "%cafe%"]);
         assert!(Terms::new("   ").is_empty());
     }
 
@@ -94,10 +172,9 @@ mod tests {
     fn condition_numbers_each_word() {
         let terms = Terms::new("a b");
         assert_eq!(
-            terms.condition(&["url", "title"]),
-            "(url LIKE ?1 ESCAPE '\\' OR title LIKE ?1 ESCAPE '\\') AND \
-             (url LIKE ?2 ESCAPE '\\' OR title LIKE ?2 ESCAPE '\\')"
+            terms.condition(&["search_text"]),
+            "(search_text LIKE ?1 ESCAPE '\\') AND (search_text LIKE ?2 ESCAPE '\\')"
         );
-        assert_eq!(Terms::new("").condition(&["url"]), "1");
+        assert_eq!(Terms::new("").condition(&["search_text"]), "1");
     }
 }

@@ -6,7 +6,7 @@
 
 use std::rc::Rc;
 
-use vb_storage::{AddressSuggestions, Bookmark, Database, Timestamp, VisitedPage};
+use vb_storage::{AddressSuggestions, Bookmark, Database, Timestamp, VisitedPage, fold_text};
 
 use crate::settings_api::SettingsStore;
 
@@ -150,7 +150,7 @@ fn rank(
             }),
         }
     }
-    let words: Vec<String> = text.split_whitespace().map(str::to_lowercase).collect();
+    let words: Vec<String> = text.split_whitespace().map(fold_text).collect();
     let mut scored: Vec<(u32, Candidate)> = candidates
         .into_iter()
         .map(|candidate| (score(&words, &candidate, now), candidate))
@@ -192,8 +192,8 @@ fn score(words: &[String], candidate: &Candidate, now: Timestamp) -> u32 {
 }
 
 fn match_quality(words: &[String], url: &str, title: Option<&str>) -> Match {
-    let address = bare_address(url).to_lowercase();
-    let title = title.unwrap_or_default().to_lowercase();
+    let address = fold_text(bare_address(url));
+    let title = fold_text(title.unwrap_or_default());
     if let [only] = words
         && address.starts_with(only.as_str())
     {
@@ -345,13 +345,16 @@ mod tests {
 
     #[test]
     fn match_quality_reads_titles_and_addresses() {
-        let words = |text: &str| -> Vec<String> {
-            text.split_whitespace().map(str::to_lowercase).collect()
-        };
+        let words =
+            |text: &str| -> Vec<String> { text.split_whitespace().map(fold_text).collect() };
         let quality = |text, url, title| match_quality(&words(text), url, title);
         assert_eq!(
             quality("Wiki", "https://www.wikipedia.org/", None),
             Match::AddressStart
+        );
+        assert_eq!(
+            quality("cafe sao", "https://x.example/", Some("Café de São Paulo")),
+            Match::WordStart
         );
         assert_eq!(
             quality("rust docs", "https://x.example/", Some("The Rust Docs")),

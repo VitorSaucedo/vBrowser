@@ -22,7 +22,7 @@ pub struct VisitedPage {
 
 impl Database {
     /// Up to `limit` visited addresses whose address or title contain every
-    /// word of `text` (ASCII letters in any case), most recently visited
+    /// word of `text` (case and Latin accents ignored), most recently visited
     /// first. Blank text matches nothing: there is nothing to suggest yet.
     pub fn visited_pages(&self, text: &str, limit: u32) -> Result<Vec<VisitedPage>, StorageError> {
         let terms = Terms::new(text);
@@ -43,7 +43,7 @@ impl Database {
                    FROM visits WHERE {} \
                    GROUP BY url ORDER BY last DESC LIMIT ?{limit_param}) AS top \
              ORDER BY top.last DESC, top.url",
-            terms.condition(&["url", "title"])
+            terms.condition(&["search_text"])
         );
         let parameters = terms
             .patterns()
@@ -131,6 +131,13 @@ mod tests {
         assert_eq!(urls("Docs RUST"), ["https://doc.rust-lang.org/std"]);
         assert!(urls("docs servo").is_empty());
         assert!(urls("100%").is_empty());
+        visit(
+            &database,
+            "https://news.example/",
+            Some("Notícias de São Paulo"),
+            3,
+        );
+        assert_eq!(urls("sao noticias"), ["https://news.example/"]);
     }
 
     #[test]
@@ -173,7 +180,7 @@ mod tests {
                    FROM visits WHERE {} \
                    GROUP BY url ORDER BY last DESC LIMIT ?2) AS top \
              ORDER BY top.last DESC, top.url",
-            terms.condition(&["url", "title"])
+            terms.condition(&["search_text"])
         );
         let mut statement = database.connection.prepare(&sql).unwrap();
         let details: Vec<String> = statement

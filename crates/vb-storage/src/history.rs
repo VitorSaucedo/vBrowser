@@ -5,7 +5,7 @@
 
 use rusqlite::{OptionalExtension as _, Row, params};
 
-use crate::text_search::like_pattern;
+use crate::text_search::{like_pattern, search_text};
 use crate::{Database, StorageError};
 
 /// Milliseconds since the Unix epoch, in UTC.
@@ -63,25 +63,28 @@ impl Database {
         at: Timestamp,
     ) -> Result<VisitId, StorageError> {
         let transaction = self.connection.unchecked_transaction()?;
-        let newest: Option<(i64, String)> = transaction
+        let newest: Option<(i64, String, Option<String>)> = transaction
             .query_row(
-                "SELECT id, url FROM visits ORDER BY visited_at DESC, id DESC LIMIT 1",
+                "SELECT id, url, title FROM visits ORDER BY visited_at DESC, id DESC LIMIT 1",
                 [],
-                |row| Ok((row.get(0)?, row.get(1)?)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )
             .optional()?;
         let id = match newest {
-            Some((id, newest_url)) if newest_url == url => {
+            Some((id, newest_url, newest_title)) if newest_url == url => {
+                let effective_title = title.or(newest_title.as_deref());
+                let folded = search_text(url, effective_title);
                 transaction.execute(
-                    "UPDATE visits SET visited_at = ?2, title = coalesce(?3, title) WHERE id = ?1",
-                    params![id, at.0, title],
+                    "UPDATE visits SET visited_at = ?2, title = ?3, search_text = ?4 WHERE id = ?1",
+                    params![id, at.0, effective_title, folded],
                 )?;
                 id
             }
             _ => {
+                let folded = search_text(url, title);
                 transaction.execute(
-                    "INSERT INTO visits (url, title, visited_at) VALUES (?1, ?2, ?3)",
-                    params![url, title, at.0],
+                    "INSERT INTO visits (url, title, visited_at, search_text) VALUES (?1, ?2, ?3, ?4)",
+                    params![url, title, at.0, folded],
                 )?;
                 transaction.last_insert_rowid()
             }
@@ -93,10 +96,11 @@ impl Database {
     /// Sets the title of the newest visit to `url`, for pages that report
     /// their title after loading. Does nothing if `url` was never visited.
     pub fn set_title(&self, url: &str, title: &str) -> Result<(), StorageError> {
+        let folded = search_text(url, Some(title));
         self.connection.execute(
-            "UPDATE visits SET title = ?2 WHERE id = \
+            "UPDATE visits SET title = ?2, search_text = ?3 WHERE id = \
              (SELECT id FROM visits WHERE url = ?1 ORDER BY visited_at DESC, id DESC LIMIT 1)",
-            params![url, title],
+            params![url, title, folded],
         )?;
         Ok(())
     }
@@ -115,7 +119,7 @@ impl Database {
         let mut statement = self.connection.prepare_cached(
             "SELECT id, url, title, visited_at FROM visits \
              WHERE (visited_at, id) < (?1, ?2) \
-               AND (?3 IS NULL OR url LIKE ?3 ESCAPE '\\' OR title LIKE ?3 ESCAPE '\\') \
+               AND (?3 IS NULL OR search_text LIKE ?3 ESCAPE '\\') \
              ORDER BY visited_at DESC, id DESC LIMIT ?4",
         )?;
         let visits = statement
@@ -278,6 +282,20 @@ mod tests {
         );
         assert!(find("_").is_empty());
         assert_eq!(find("  ").len(), 3, "blank text matches everything");
+        database
+            .add_visit(
+                "https://noticias.example/",
+                Some("Café em São Paulo"),
+                Timestamp(4),
+            )
+            .unwrap();
+        assert_eq!(find("cafe"), ["https://noticias.example/"]);
+        assert_eq!(find("SAO PAULO"), ["https://noticias.example/"]);
+        database
+            .set_title("https://noticias.example/", "Ação em MÜNCHEN")
+            .unwrap();
+        assert_eq!(find("acao"), ["https://noticias.example/"]);
+        assert_eq!(find("munchen"), ["https://noticias.example/"]);
     }
 
     #[test]
