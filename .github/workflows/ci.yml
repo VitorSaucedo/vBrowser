@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Weekly advisory check against RustSec (SEG-05).
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fast-checks:
+    name: Format, clippy and tests (pure crates)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned toolchain
+        run: rustup show active-toolchain
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: pure-crates
+
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      - name: Run clippy on Servo-independent crates
+        run: >
+          cargo clippy
+          -p vb-theme -p vb-tabs -p vb-storage -p vb-shield -p vb-features
+          --all-targets -- -D warnings
+
+      - name: Run tests on Servo-independent crates
+        run: >
+          cargo test
+          -p vb-theme -p vb-tabs -p vb-storage -p vb-shield -p vb-features
+
+  deny:
+    name: Dependency policy (cargo-deny)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: EmbarkStudios/cargo-deny-action@v2

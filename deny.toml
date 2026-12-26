@@ -1,0 +1,46 @@
+# Dependency policy for `cargo deny check` (RUST-11, SEG-05).
+
+[graph]
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "x86_64-pc-windows-msvc",
+]
+
+[advisories]
+db-urls = ["https://github.com/RustSec/advisory-db"]
+unmaintained = "workspace"
+yanked = "warn"
+ignore = []
+
+[licenses]
+confidence-threshold = 0.8
+# Compatible licenses allowed across the workspace and Servo's dependency tree.
+allow = [
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "MIT",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Zlib",
+]
+exceptions = [
+    # Fallback fonts bundled by egui (`epaint_default_fonts`).
+    { crate = "epaint_default_fonts", allow = ["OFL-1.1", "Ubuntu-font-1.0"] },
+    # LLVM/NCSA license carried by `libfuzzer-sys` when present in the graph.
+    { crate = "libfuzzer-sys", allow = ["NCSA"] },
+]
+
+[bans]
+# Servo pins a large transitive graph with duplicate versions we do not control.
+multiple-versions = "allow"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
