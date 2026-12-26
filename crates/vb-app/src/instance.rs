@@ -216,13 +216,16 @@ fn bind_and_spawn(
                 if thread_stopping.load(Ordering::Acquire) {
                     break;
                 }
-                let Ok(stream) = stream else {
+                let Ok(mut stream) = stream else {
                     continue;
                 };
-                if let Some(args) = receive_request(stream) {
+                if let Some(args) = read_request(&mut stream) {
                     if sender.send(args).is_err() {
                         break;
                     }
+                    // Acknowledge only after queuing so callers observe the
+                    // request as soon as forwarding returns.
+                    let _ = stream.write_all(&[ACK]);
                     if let Some(wake) = wake.get() {
                         wake();
                     }
@@ -238,21 +241,19 @@ fn bind_and_spawn(
 }
 
 #[cfg(unix)]
-fn receive_request(mut stream: UnixStream) -> Option<Vec<String>> {
+fn read_request(stream: &mut UnixStream) -> Option<Vec<String>> {
     let _ = stream.set_read_timeout(Some(IO_TIMEOUT));
     let _ = stream.set_write_timeout(Some(IO_TIMEOUT));
     let mut bytes = Vec::new();
     let limit = (MAX_MESSAGE_BYTES + 1) as u64;
-    if std::io::Read::by_ref(&mut stream)
+    if std::io::Read::by_ref(stream)
         .take(limit)
         .read_to_end(&mut bytes)
         .is_err()
     {
         return None;
     }
-    let args = decode_message(&bytes)?;
-    let _ = stream.write_all(&[ACK]);
-    Some(args)
+    decode_message(&bytes)
 }
 
 #[cfg(unix)]
