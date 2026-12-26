@@ -3,6 +3,7 @@
 //! Everything lives in one [`Profile`] directory per user; the browser's own
 //! data is in its [`Database`].
 
+mod bookmark_html;
 mod bookmarks;
 mod database;
 mod filter_lists;
@@ -15,6 +16,9 @@ mod suggestions;
 mod text_search;
 mod zoom;
 
+pub use bookmark_html::{
+    ImportedBookmark, MAX_BOOKMARKS_HTML_BYTES, export_bookmarks_html, parse_bookmarks_html,
+};
 pub use bookmarks::{Bookmark, BookmarkId};
 pub use database::{Database, LoadedSettings, StorageError};
 pub use filter_lists::StoredList;
