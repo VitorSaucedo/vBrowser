@@ -34,6 +34,7 @@ use crate::find::Finder;
 use crate::history::{self, History};
 use crate::i18n::Strings;
 use crate::input::InputTranslator;
+use crate::instance::InstanceServer;
 use crate::pages::{self, BundledPages, SharedChoices};
 use crate::profile::Startup;
 use crate::session::Session;
@@ -120,6 +121,9 @@ pub(crate) struct Running {
     shown_title: Option<String>,
     /// The last tab was closed; the window should close.
     exit_requested: bool,
+    /// Single-instance profile lock and IPC listener. Last, so the lock is
+    /// released only after `engine` has shut down and flushed `<profile>/web/`.
+    instance: Option<InstanceServer>,
 }
 
 impl Running {
@@ -144,6 +148,14 @@ impl Running {
                 .context("could not create the window")?,
         );
 
+        let instance = startup.instance;
+        if let Some(server) = &instance {
+            let instance_proxy = proxy.clone();
+            server.attach_wake(Box::new(move || {
+                // Fails only when the loop is already closing.
+                let _ = instance_proxy.send_event(EngineWake);
+            }));
+        }
         let files_proxy = proxy.clone();
         let files = FilePicker::new(move || {
             // Fails only when the loop is already closing.
@@ -215,6 +227,9 @@ impl Running {
             None => tracing::info!("ad and tracker blocking is off"),
         }
         startup.report.log();
+        if let Some(server) = &instance {
+            server.log_warnings();
+        }
         sites.apply_saved();
         history.prune(history::now());
 
@@ -247,6 +262,7 @@ impl Running {
             scheme: Scheme::Light,
             shown_title: None,
             exit_requested: false,
+            instance,
         };
         running.system_scheme = appearance::system_scheme(&running.window);
         running.apply_scheme(running.live.current().appearance);
@@ -265,6 +281,7 @@ impl Running {
         if !restored && let Some(first) = running.tabs.first() {
             running.activate_tab(first);
         }
+        running.open_forwarded_requests();
         Ok(running)
     }
 
@@ -277,6 +294,7 @@ impl Running {
     /// settings page changed meanwhile.
     pub(crate) fn spin(&mut self) {
         self.engine.spin();
+        self.open_forwarded_requests();
         for (id, paths) in self.files.take_results() {
             self.engine.answer_control(id, ControlAnswer::Files(paths));
         }

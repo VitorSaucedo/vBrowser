@@ -12,6 +12,7 @@ mod fonts;
 mod history;
 mod i18n;
 mod input;
+mod instance;
 mod json;
 mod logging;
 mod pages;
@@ -28,24 +29,31 @@ mod tabs;
 mod ui;
 mod zoom;
 
-use anyhow::Context as _;
+use anyhow::{Context as _, bail};
 use vb_engine::WebAddress;
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::window::WindowId;
 
-use crate::profile::Startup;
+use crate::profile::{OpenOutcome, Startup};
 use crate::running::Running;
 
 fn main() -> anyhow::Result<()> {
     logging::set_default_filter();
+    let args = cli::args();
+    // Opened before the event loop and window: a second launch forwards its
+    // arguments to the running instance and exits without starting Servo.
+    let startup = match profile::open(cli::profile_mode(&args), &args) {
+        OpenOutcome::Start(startup) => *startup,
+        OpenOutcome::Forwarded => return Ok(()),
+        OpenOutcome::AlreadyRunning(error) => {
+            bail!("Vbrowser is already running for this profile: {error}")
+        }
+    };
     let event_loop = EventLoop::<EngineWake>::with_user_event()
         .build()
         .context("could not create the event loop")?;
-    let args = cli::args();
-    // Opened before the window: command line text already needs the search.
-    let startup = profile::open(cli::profile_mode(&args));
     let search = settings::search_engine(startup.settings.search);
     let addresses = cli::startup_addresses(args, search);
     let mut app = App::new(event_loop.create_proxy(), addresses, startup);

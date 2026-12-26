@@ -5,6 +5,8 @@
 //! ```text
 //! <profile>/
 //! ├─ vbrowser.sqlite   the browser's own data: settings (see `Database`)
+//! ├─ in-use.lock       held locked while a running instance owns the profile
+//! ├─ instance.sock     local Unix socket that forwards URLs to that instance
 //! ├─ filters/          downloaded filter lists and the engine built from them
 //! └─ web/              cookies, site storage and HSTS, written by the web engine
 //! ```
@@ -21,6 +23,10 @@ const DISPLAY_NAME: &str = "Vbrowser";
 const WEB_DIR: &str = "web";
 /// Subdirectory for downloaded filter lists.
 const FILTERS_DIR: &str = "filters";
+/// Lock file held by the running browser instance for this profile.
+const LOCK_FILE: &str = "in-use.lock";
+/// Unix domain socket used to forward command line addresses to that instance.
+const SOCKET_FILE: &str = "instance.sock";
 
 /// Why a profile could not be used.
 #[derive(Debug, thiserror::Error)]
@@ -137,6 +143,16 @@ impl Profile {
     pub fn filters_dir(&self) -> PathBuf {
         self.dir.join(FILTERS_DIR)
     }
+
+    /// The lock file held while a browser instance owns this profile.
+    pub fn lock_path(&self) -> PathBuf {
+        self.dir.join(LOCK_FILE)
+    }
+
+    /// The local Unix socket that forwards addresses to the running instance.
+    pub fn socket_path(&self) -> PathBuf {
+        self.dir.join(SOCKET_FILE)
+    }
 }
 
 fn create_private_dir(path: &Path) -> Result<(), ProfileError> {
@@ -243,6 +259,8 @@ mod tests {
         assert_eq!(profile.dir(), path);
         assert!(profile.web_dir().is_dir());
         assert!(profile.filters_dir().is_dir());
+        assert_eq!(profile.lock_path(), path.join("in-use.lock"));
+        assert_eq!(profile.socket_path(), path.join("instance.sock"));
         // Opening again keeps working.
         assert_eq!(Profile::open(path).unwrap(), profile);
     }
