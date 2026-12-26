@@ -352,4 +352,27 @@ mod tests {
     fn minus_days_does_not_overflow() {
         assert_eq!(Timestamp(i64::MIN).minus_days(1), Timestamp(i64::MIN));
     }
+
+    #[test]
+    fn set_title_uses_the_url_time_index() {
+        let database = Database::in_memory().unwrap();
+        let mut statement = database
+            .connection
+            .prepare(
+                "EXPLAIN QUERY PLAN UPDATE visits SET title = ?2 WHERE id = \
+                 (SELECT id FROM visits WHERE url = ?1 ORDER BY visited_at DESC, id DESC LIMIT 1)",
+            )
+            .unwrap();
+        let details: Vec<String> = statement
+            .query_map(params!["https://a.example/", "A"], |row| row.get(3))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert!(
+            details
+                .iter()
+                .any(|detail| detail.contains("visits_by_url_time")),
+            "{details:?}"
+        );
+    }
 }
