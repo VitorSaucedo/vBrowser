@@ -18,8 +18,19 @@
         data-cancel="{{bookmarks_cancel}}"
         data-delete="{{bookmarks_delete}}"
         data-load-failed="{{bookmarks_load_failed}}"
-        data-action-failed="{{bookmarks_action_failed}}">
-    <h1>{{bookmarks}}</h1>
+        data-action-failed="{{bookmarks_action_failed}}"
+        data-imported-one="{{bookmarks_imported_one}}"
+        data-imported-many="{{bookmarks_imported_many}}"
+        data-imported-none="{{bookmarks_imported_none}}"
+        data-exported-one="{{bookmarks_exported_one}}"
+        data-exported-many="{{bookmarks_exported_many}}">
+    <header class="header">
+      <h1>{{bookmarks}}</h1>
+      <div class="actions" id="transfer-actions" hidden>
+        <button type="button" id="import-bookmarks" class="quiet small">{{bookmarks_import}}</button>
+        <button type="button" id="export-bookmarks" class="quiet small">{{bookmarks_export}}</button>
+      </div>
+    </header>
     <form class="search" role="search" id="search-form">
       <label class="visually-hidden" for="search">{{bookmarks_search}}</label>
       <input id="search" type="search" autocomplete="off" placeholder="{{bookmarks_search}}">

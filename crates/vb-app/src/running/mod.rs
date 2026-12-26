@@ -194,7 +194,7 @@ impl Running {
         let site_zooms = SiteZooms::load(database.clone());
         let session = Session::new(database.clone(), startup.settings.startup);
         let history = History::new(database.clone(), Rc::clone(&store));
-        let bookmarks = Bookmarks::new(database.clone());
+        let bookmarks = Bookmarks::new(database.clone(), Rc::clone(&store));
         let suggestions = Suggestions::new(database, Rc::clone(&store));
         let config = EngineConfig {
             size: surface_size(window.inner_size()),

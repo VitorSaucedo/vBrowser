@@ -5,6 +5,7 @@
 
 use rusqlite::{OptionalExtension as _, Row, params, params_from_iter};
 
+use crate::bookmark_html::ImportedBookmark;
 use crate::text_search::{Terms, search_text};
 use crate::{Database, StorageError, Timestamp};
 
@@ -111,6 +112,41 @@ impl Database {
             .collect::<Result<Vec<_>, _>>()?;
         Ok(bookmarks)
     }
+
+    /// Every saved bookmark, newest first, for export.
+    pub fn all_bookmarks(&self) -> Result<Vec<Bookmark>, StorageError> {
+        let mut statement = self.connection.prepare(
+            "SELECT id, url, title, added_at FROM bookmarks ORDER BY added_at DESC, id DESC",
+        )?;
+        let bookmarks = statement
+            .query_map([], bookmark_from_row)?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(bookmarks)
+    }
+
+    /// Imports `items` in one transaction, skipping addresses that are already
+    /// bookmarked. Returns how many new bookmarks were added.
+    pub fn import_bookmarks(
+        &self,
+        items: &[ImportedBookmark],
+        fallback_at: Timestamp,
+    ) -> Result<usize, StorageError> {
+        let transaction = self.connection.unchecked_transaction()?;
+        let mut inserted = 0;
+        {
+            let mut statement = transaction.prepare(
+                "INSERT INTO bookmarks (url, title, added_at, search_text) \
+                 VALUES (?1, ?2, ?3, ?4) ON CONFLICT (url) DO NOTHING",
+            )?;
+            for item in items {
+                let at = item.added_at.unwrap_or(fallback_at);
+                let folded = search_text(&item.url, Some(&item.title));
+                inserted += statement.execute(params![item.url, item.title, at.0, folded])?;
+            }
+        }
+        transaction.commit()?;
+        Ok(inserted)
+    }
 }
 
 fn bookmark_from_row(row: &Row<'_>) -> rusqlite::Result<Bookmark> {
@@ -212,6 +248,48 @@ mod tests {
         database.rename_bookmark(id, "Notícias & Ação").unwrap();
         assert_eq!(titles(&database, "noticias acao"), ["Notícias & Ação"]);
         assert!(titles(&database, "sao").is_empty());
+    }
+
+    #[test]
+    fn import_adds_new_bookmarks_and_skips_existing_ones() {
+        let database = Database::in_memory().unwrap();
+        database
+            .add_bookmark("https://a.example/", "Existing", Timestamp(10))
+            .unwrap();
+        let items = [
+            ImportedBookmark {
+                url: "https://a.example/".to_owned(),
+                title: "Duplicate".to_owned(),
+                added_at: Some(Timestamp(20)),
+            },
+            ImportedBookmark {
+                url: "https://b.example/".to_owned(),
+                title: "Café".to_owned(),
+                added_at: Some(Timestamp(30)),
+            },
+            ImportedBookmark {
+                url: "https://c.example/".to_owned(),
+                title: "C".to_owned(),
+                added_at: None,
+            },
+        ];
+        let added = database.import_bookmarks(&items, Timestamp(25)).unwrap();
+        assert_eq!(added, 2);
+        assert_eq!(
+            database
+                .all_bookmarks()
+                .unwrap()
+                .into_iter()
+                .map(|b| (b.url, b.title))
+                .collect::<Vec<_>>(),
+            [
+                ("https://b.example/".to_owned(), "Café".to_owned()),
+                ("https://c.example/".to_owned(), "C".to_owned()),
+                ("https://a.example/".to_owned(), "Existing".to_owned()),
+            ]
+        );
+        // Imported rows are searchable without accents.
+        assert_eq!(titles(&database, "cafe"), ["Café"]);
     }
 
     #[test]

@@ -155,6 +155,16 @@ bookmarks_cancel = Cancel
 bookmarks_delete = Remove from bookmarks
 bookmarks_load_failed = The bookmarks could not be loaded.
 bookmarks_action_failed = The action could not be completed.
+bookmarks_import = Import
+bookmarks_export = Export
+bookmarks_import_title = Import bookmarks
+bookmarks_export_title = Export bookmarks
+bookmarks_html_filter = HTML bookmarks
+bookmarks_imported_one = 1 bookmark imported.
+bookmarks_imported_many = bookmarks imported.
+bookmarks_imported_none = No new bookmarks to import.
+bookmarks_exported_one = 1 bookmark exported.
+bookmarks_exported_many = bookmarks exported.
 
 # Address bar suggestions
 suggest_open_address = Open address
