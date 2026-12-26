@@ -6,12 +6,12 @@
 mod values;
 
 pub use self::values::{
-    AddressSuggestions, Appearance, Blocking, FilterUpdates, HistoryRecording, IdleMinutes,
-    Language, LiveTabs, SearchProvider, Startup,
+    AddressSuggestions, Appearance, Blocking, FilterUpdates, ForceDarkSetting, HistoryRecording,
+    IdleMinutes, Language, LiveTabs, SearchProvider, Startup, TrackingParamsSetting,
 };
 use self::values::{
-    parse_appearance, parse_blocking, parse_filter_updates, parse_history, parse_language,
-    parse_search, parse_startup, parse_suggestions,
+    parse_appearance, parse_blocking, parse_filter_updates, parse_force_dark, parse_history,
+    parse_language, parse_search, parse_startup, parse_suggestions, parse_tracking_params,
 };
 
 /// Everything the user can set.
@@ -37,6 +37,10 @@ pub struct Settings {
     pub suggestions: AddressSuggestions,
     /// The language of the interface.
     pub language: Language,
+    /// Whether known tracking query parameters are removed from URLs.
+    pub tracking_params: TrackingParamsSetting,
+    /// Whether light-only sites get forced dark mode in dark theme.
+    pub force_dark: ForceDarkSetting,
 }
 
 /// Storage keys. Renaming one loses the stored value: add a new key instead.
@@ -50,6 +54,8 @@ const APPEARANCE: &str = "appearance";
 const STARTUP: &str = "startup";
 const SUGGESTIONS: &str = "suggestions";
 const LANGUAGE: &str = "language";
+const TRACKING_PARAMS: &str = "tracking_params";
+const FORCE_DARK: &str = "force_dark";
 
 /// Why [`Settings::set`] refused a change.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -71,7 +77,7 @@ impl Settings {
     /// let pairs = Settings::default().to_pairs();
     /// assert_eq!(pairs[0], ("search", "google".to_owned()));
     /// ```
-    pub fn to_pairs(self) -> [(&'static str, String); 10] {
+    pub fn to_pairs(self) -> [(&'static str, String); 12] {
         let search = match self.search {
             SearchProvider::Google => "google",
             SearchProvider::DuckDuckGo => "duckduckgo",
@@ -104,6 +110,14 @@ impl Settings {
             AddressSuggestions::On => "on",
             AddressSuggestions::Off => "off",
         };
+        let tracking_params = match self.tracking_params {
+            TrackingParamsSetting::On => "on",
+            TrackingParamsSetting::Off => "off",
+        };
+        let force_dark = match self.force_dark {
+            ForceDarkSetting::On => "on",
+            ForceDarkSetting::Off => "off",
+        };
         [
             (SEARCH, search.to_owned()),
             (BLOCKING, blocking.to_owned()),
@@ -115,6 +129,8 @@ impl Settings {
             (STARTUP, startup.to_owned()),
             (SUGGESTIONS, suggestions.to_owned()),
             (LANGUAGE, self.language.tag().to_owned()),
+            (TRACKING_PARAMS, tracking_params.to_owned()),
+            (FORCE_DARK, force_dark.to_owned()),
         ]
     }
 
@@ -148,6 +164,8 @@ impl Settings {
             STARTUP => parse_startup(value).map(|v| self.startup = v),
             SUGGESTIONS => parse_suggestions(value).map(|v| self.suggestions = v),
             LANGUAGE => parse_language(value).map(|v| self.language = v),
+            TRACKING_PARAMS => parse_tracking_params(value).map(|v| self.tracking_params = v),
+            FORCE_DARK => parse_force_dark(value).map(|v| self.force_dark = v),
             _ => return Err(SettingError::UnknownKey),
         };
         valid.ok_or(SettingError::InvalidValue)
@@ -189,6 +207,8 @@ mod tests {
             startup: Startup::Restore,
             suggestions: AddressSuggestions::Off,
             language: Language::BrazilianPortuguese,
+            tracking_params: TrackingParamsSetting::Off,
+            force_dark: ForceDarkSetting::On,
         }
     }
 
@@ -203,6 +223,8 @@ mod tests {
         assert_eq!(defaults.startup, Startup::NewTab);
         assert_eq!(defaults.suggestions, AddressSuggestions::On);
         assert_eq!(defaults.language, Language::English);
+        assert_eq!(defaults.tracking_params, TrackingParamsSetting::On);
+        assert_eq!(defaults.force_dark, ForceDarkSetting::Off);
         assert_eq!(defaults.suspend_after.get(), 20);
         assert_eq!(defaults.max_live_tabs.get(), 6);
     }

@@ -155,6 +155,42 @@ impl Language {
     }
 }
 
+/// Whether known tracking query parameters are stripped from web URLs.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum TrackingParamsSetting {
+    /// Strip `utm_*`, `fbclid`, `gclid`, etc. (pillar 2: on by default).
+    #[default]
+    On,
+    /// Leave URLs untouched.
+    Off,
+}
+
+/// Whether light-only web pages are inverted while the browser is in dark mode.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ForceDarkSetting {
+    /// Respect pages' own colors (ADR 0019, ARQ-06: off by default).
+    #[default]
+    Off,
+    /// Invert light-only pages when dark mode is active.
+    On,
+}
+
+pub(super) fn parse_tracking_params(value: &str) -> Option<TrackingParamsSetting> {
+    match value {
+        "on" => Some(TrackingParamsSetting::On),
+        "off" => Some(TrackingParamsSetting::Off),
+        _ => None,
+    }
+}
+
+pub(super) fn parse_force_dark(value: &str) -> Option<ForceDarkSetting> {
+    match value {
+        "on" => Some(ForceDarkSetting::On),
+        "off" => Some(ForceDarkSetting::Off),
+        _ => None,
+    }
+}
+
 pub(super) fn parse_search(value: &str) -> Option<SearchProvider> {
     match value {
         "google" => Some(SearchProvider::Google),

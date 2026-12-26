@@ -8532,6 +8532,7 @@ dependencies = [
  "tracing",
  "url",
  "vb-engine",
+ "vb-features",
  "vb-shield",
  "vb-storage",
  "vb-tabs",
