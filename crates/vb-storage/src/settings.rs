@@ -75,6 +75,9 @@ impl Settings {
         let search = match self.search {
             SearchProvider::Google => "google",
             SearchProvider::DuckDuckGo => "duckduckgo",
+            SearchProvider::Startpage => "startpage",
+            SearchProvider::Brave => "brave",
+            SearchProvider::Qwant => "qwant",
         };
         let blocking = match self.blocking {
             Blocking::On => "on",
@@ -211,6 +214,21 @@ mod tests {
         assert!(invalid.is_empty());
         let (back, _) = Settings::from_pairs(Settings::default().to_pairs());
         assert_eq!(back, Settings::default());
+        for provider in [
+            SearchProvider::Google,
+            SearchProvider::DuckDuckGo,
+            SearchProvider::Startpage,
+            SearchProvider::Brave,
+            SearchProvider::Qwant,
+        ] {
+            let settings = Settings {
+                search: provider,
+                ..Settings::default()
+            };
+            let (back, invalid) = Settings::from_pairs(settings.to_pairs());
+            assert_eq!(back.search, provider);
+            assert!(invalid.is_empty());
+        }
     }
 
     #[test]

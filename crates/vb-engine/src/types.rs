@@ -105,11 +105,23 @@ pub enum SearchEngine {
     Google,
     /// DuckDuckGo, which does not profile its users.
     DuckDuckGo,
+    /// Startpage: private Google results without tracking.
+    Startpage,
+    /// Brave Search: independent index with no tracking.
+    Brave,
+    /// Qwant: European privacy-oriented search engine.
+    Qwant,
 }
 
 impl SearchEngine {
     /// Every search engine, in the order settings list them.
-    pub const ALL: [Self; 2] = [Self::Google, Self::DuckDuckGo];
+    pub const ALL: [Self; 5] = [
+        Self::Google,
+        Self::DuckDuckGo,
+        Self::Startpage,
+        Self::Brave,
+        Self::Qwant,
+    ];
 
     /// The address that searches for `query`, with the query properly encoded.
     ///
@@ -129,13 +141,17 @@ impl SearchEngine {
         match self {
             Self::Google => "https://www.google.com/search",
             Self::DuckDuckGo => "https://duckduckgo.com/",
+            Self::Startpage => "https://www.startpage.com/sp/search",
+            Self::Brave => "https://search.brave.com/search",
+            Self::Qwant => "https://www.qwant.com/",
         }
     }
 
     /// The name of the query parameter in a search form.
     pub fn query_field(self) -> &'static str {
         match self {
-            Self::Google | Self::DuckDuckGo => "q",
+            Self::Startpage => "query",
+            Self::Google | Self::DuckDuckGo | Self::Brave | Self::Qwant => "q",
         }
     }
 }
@@ -272,9 +288,23 @@ mod tests {
     }
 
     #[test]
-    fn duckduckgo_searches_on_its_home_page() {
-        let url = SearchEngine::DuckDuckGo.search("servo").into_url();
-        assert_eq!(url.as_str(), "https://duckduckgo.com/?q=servo");
+    fn privacy_search_engines_build_expected_urls() {
+        assert_eq!(
+            SearchEngine::DuckDuckGo.search("servo").into_url().as_str(),
+            "https://duckduckgo.com/?q=servo"
+        );
+        assert_eq!(
+            SearchEngine::Startpage.search("servo").into_url().as_str(),
+            "https://www.startpage.com/sp/search?query=servo"
+        );
+        assert_eq!(
+            SearchEngine::Brave.search("servo").into_url().as_str(),
+            "https://search.brave.com/search?q=servo"
+        );
+        assert_eq!(
+            SearchEngine::Qwant.search("servo").into_url().as_str(),
+            "https://www.qwant.com/?q=servo"
+        );
     }
 
     #[test]

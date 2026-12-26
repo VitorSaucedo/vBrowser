@@ -110,6 +110,9 @@ fn first_row(
         let hint = match search {
             SearchEngine::Google => Text::SearchHintGoogle,
             SearchEngine::DuckDuckGo => Text::SearchHintDuckDuckGo,
+            SearchEngine::Startpage => Text::SearchHintStartpage,
+            SearchEngine::Brave => Text::SearchHintBrave,
+            SearchEngine::Qwant => Text::SearchHintQwant,
         };
         (Icon::Search, two_part(typed, strings.get(hint), palette))
     }
