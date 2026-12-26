@@ -5,10 +5,11 @@
 # so network and system drift hit both alike.
 #
 # Usage: scripts/compare-memory.sh <ref-a> <ref-b> [runs]
-#   runs                 runs per ref (default 3)
-#   VB_DURATION=seconds  sampling time per run (default 90)
-#   VB_SITES=file        sites to open, one per line (default: 8 mostly
-#                        ad-free sites below; scripts/sites/ has presets)
+#   runs                    runs per ref (default 3)
+#   VB_DURATION=seconds     sampling time per run (default 90)
+#   VB_PROFILE=release|debug Cargo build profile (default release)
+#   VB_SITES=file           sites to open, one per line (default: 8 mostly
+#                           ad-free sites below; scripts/sites/ has presets)
 #
 # Each ref is built in a temporary git worktree, so the working tree is left
 # alone; Servo is reused from target/, only the vb-* crates recompile.
@@ -24,6 +25,11 @@ fi
 
 readonly REF_A=$1 REF_B=$2 RUNS=${3:-3}
 readonly DURATION=${VB_DURATION:-90} INTERVAL=5
+readonly PROFILE=${VB_PROFILE:-release}
+if [[ $PROFILE != release && $PROFILE != debug ]]; then
+  echo "error: VB_PROFILE must be 'release' or 'debug', got '$PROFILE'" >&2
+  exit 2
+fi
 DEFAULT_SITES=(
   https://servo.org
   https://en.wikipedia.org/wiki/Web_browser
@@ -73,8 +79,12 @@ build() {
     echo "error: $ref cannot open addresses from the command line" >&2
     exit 1
   fi
-  (cd "$tree" && CARGO_TARGET_DIR="$repo/target" cargo build --quiet -p vb-app)
-  cp "$repo/target/debug/vbrowser" "$work/bin-$slot"
+  if [[ $PROFILE == release ]]; then
+    (cd "$tree" && CARGO_TARGET_DIR="$repo/target" cargo build --quiet --release -p vb-app)
+  else
+    (cd "$tree" && CARGO_TARGET_DIR="$repo/target" cargo build --quiet -p vb-app)
+  fi
+  cp "$repo/target/$PROFILE/vbrowser" "$work/bin-$slot"
 }
 
 # Prints "<rss_kb> <pss_kb>" for a process.
