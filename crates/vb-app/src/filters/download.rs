@@ -7,7 +7,8 @@ use std::time::Duration;
 use http_body_util::{BodyExt as _, Empty, Limited};
 use hyper::body::Bytes;
 use hyper::header::{
-    ETAG, HeaderMap, HeaderValue, IF_MODIFIED_SINCE, IF_NONE_MATCH, LAST_MODIFIED, USER_AGENT,
+    ETAG, HeaderMap, HeaderValue, IF_MODIFIED_SINCE, IF_NONE_MATCH, LAST_MODIFIED, LOCATION,
+    USER_AGENT,
 };
 use hyper::{Request, StatusCode, Uri};
 use hyper_rustls::HttpsConnector;
@@ -20,6 +21,9 @@ use super::round::{Fetch, FetchError, Fetched, Validators};
 
 /// Longest wait for one list, connection and download included.
 const TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Most HTTPS redirects followed for a single list download (SEG-04).
+const MAX_REDIRECTS: usize = 3;
 
 /// Sent as `User-Agent`: the product name only, no version or system.
 const AGENT: &str = "Vbrowser";
@@ -48,39 +52,55 @@ impl Downloader {
         Ok(Self { runtime, client })
     }
 
-    async fn get(&self, uri: Uri, validators: Option<&Validators>) -> Result<Fetched, FetchError> {
-        let mut request = Request::get(uri)
-            .header(USER_AGENT, AGENT)
-            .body(Empty::new())
-            .map_err(|error| FetchError::Network(error.to_string()))?;
-        if let Some(validators) = validators {
-            add_validators(request.headers_mut(), validators);
-        }
-        let response = self
-            .client
-            .request(request)
-            .await
-            .map_err(|error| FetchError::Network(error.to_string()))?;
-        match response.status() {
-            StatusCode::NOT_MODIFIED => return Ok(Fetched::NotModified),
-            StatusCode::OK => {}
-            status => return Err(FetchError::Status(status.as_u16())),
-        }
-        let validators = validators_of(response.headers());
-        let body = Limited::new(response.into_body(), vb_shield::MAX_LIST_BYTES)
-            .collect()
-            .await
-            .map_err(|error| {
-                if error.is::<http_body_util::LengthLimitError>() {
-                    FetchError::TooLarge
-                } else {
-                    FetchError::Network(error.to_string())
+    async fn get(
+        &self,
+        mut uri: Uri,
+        validators: Option<&Validators>,
+    ) -> Result<Fetched, FetchError> {
+        for redirects in 0..=MAX_REDIRECTS {
+            let mut request = Request::get(uri.clone())
+                .header(USER_AGENT, AGENT)
+                .body(Empty::new())
+                .map_err(|error| FetchError::Network(error.to_string()))?;
+            if let Some(validators) = validators {
+                add_validators(request.headers_mut(), validators);
+            }
+            let response = self
+                .client
+                .request(request)
+                .await
+                .map_err(|error| FetchError::Network(error.to_string()))?;
+            match response.status() {
+                StatusCode::NOT_MODIFIED => return Ok(Fetched::NotModified),
+                StatusCode::OK => {
+                    let validators = validators_of(response.headers());
+                    let body = Limited::new(response.into_body(), vb_shield::MAX_LIST_BYTES)
+                        .collect()
+                        .await
+                        .map_err(|error| {
+                            if error.is::<http_body_util::LengthLimitError>() {
+                                FetchError::TooLarge
+                            } else {
+                                FetchError::Network(error.to_string())
+                            }
+                        })?;
+                    return Ok(Fetched::Body {
+                        bytes: body.to_bytes().to_vec(),
+                        validators,
+                    });
                 }
-            })?;
-        Ok(Fetched::Body {
-            bytes: body.to_bytes().to_vec(),
-            validators,
-        })
+                status if is_redirect(status) && redirects < MAX_REDIRECTS => {
+                    let location = response
+                        .headers()
+                        .get(LOCATION)
+                        .and_then(|value| value.to_str().ok())
+                        .ok_or(FetchError::Status(status.as_u16()))?;
+                    uri = resolve_https_redirect(&uri, location)?;
+                }
+                status => return Err(FetchError::Status(status.as_u16())),
+            }
+        }
+        Err(FetchError::Network("too many redirects".to_owned()))
     }
 }
 
@@ -109,6 +129,49 @@ fn add_validators(headers: &mut HeaderMap, validators: &Validators) {
             headers.insert(name, value);
         }
     }
+}
+
+fn is_redirect(status: StatusCode) -> bool {
+    matches!(
+        status,
+        StatusCode::MOVED_PERMANENTLY
+            | StatusCode::FOUND
+            | StatusCode::SEE_OTHER
+            | StatusCode::TEMPORARY_REDIRECT
+            | StatusCode::PERMANENT_REDIRECT
+    )
+}
+
+/// Resolves a `Location` header against `current`, strictly requiring HTTPS
+/// so filter list downloads can never be downgraded to plain HTTP (SEG-04).
+fn resolve_https_redirect(current: &Uri, location: &str) -> Result<Uri, FetchError> {
+    let location = location.trim();
+    if location.is_empty() {
+        return Err(FetchError::Network("empty redirect location".to_owned()));
+    }
+    let resolved = if let Some(rest) = location.strip_prefix("//") {
+        format!("https://{rest}")
+    } else if location.contains("://") {
+        location.to_owned()
+    } else {
+        let authority = current
+            .authority()
+            .ok_or_else(|| FetchError::Network("missing host on redirect".to_owned()))?;
+        if location.starts_with('/') {
+            format!("https://{authority}{location}")
+        } else {
+            let base = current.path();
+            let dir = base.rsplit_once('/').map_or("/", |(prefix, _)| prefix);
+            format!("https://{authority}{dir}/{location}")
+        }
+    };
+    let next: Uri = resolved
+        .parse()
+        .map_err(|_| FetchError::Network("invalid redirect address".to_owned()))?;
+    if next.scheme_str() != Some("https") || next.authority().is_none() {
+        return Err(FetchError::Network("non-HTTPS redirect refused".to_owned()));
+    }
+    Ok(next)
 }
 
 /// The validators the server sent, ignoring values that are not text.
@@ -163,5 +226,30 @@ mod tests {
         let validators = validators_of(&headers);
         assert_eq!(validators.etag.as_deref(), Some("\"abc\""));
         assert_eq!(validators.last_modified, None);
+    }
+
+    #[test]
+    fn https_redirects_are_resolved_and_downgrades_refused() {
+        let base: Uri = "https://easylist.to/easylist/easylist.txt".parse().unwrap();
+        assert_eq!(
+            resolve_https_redirect(&base, "https://cdn.easylist.to/easylist.txt")
+                .unwrap()
+                .to_string(),
+            "https://cdn.easylist.to/easylist.txt"
+        );
+        assert_eq!(
+            resolve_https_redirect(&base, "/v2/easylist.txt")
+                .unwrap()
+                .to_string(),
+            "https://easylist.to/v2/easylist.txt"
+        );
+        assert_eq!(
+            resolve_https_redirect(&base, "//mirror.easylist.to/easylist.txt")
+                .unwrap()
+                .to_string(),
+            "https://mirror.easylist.to/easylist.txt"
+        );
+        assert!(resolve_https_redirect(&base, "http://easylist.to/easylist.txt").is_err());
+        assert!(resolve_https_redirect(&base, "").is_err());
     }
 }

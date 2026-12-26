@@ -36,6 +36,8 @@ pub(super) enum Icon {
     Up,
     /// An arrow pointing down: the next match.
     Down,
+    /// An exclamation triangle: unencrypted HTTP page.
+    Warning,
 }
 
 /// Paints `icon` centered on `center`, `size` logical pixels wide.
@@ -63,6 +65,7 @@ fn polylines(icon: Icon, center: Pos2, size: f32) -> Vec<Vec<Pos2>> {
         Icon::Clock => clock(),
         Icon::Up => turned(arrow(-1.0)),
         Icon::Down => turned(arrow(1.0)),
+        Icon::Warning => warning(),
     };
     design
         .into_iter()
@@ -324,11 +327,25 @@ pub(super) fn button(
     response.on_hover_text(label)
 }
 
+/// Exclamation mark inside a triangle, for unencrypted HTTP pages.
+fn warning() -> Vec<Vec<Vec2>> {
+    vec![
+        vec![
+            vec2(0.0, -6.0),
+            vec2(6.5, 5.5),
+            vec2(-6.5, 5.5),
+            vec2(0.0, -6.0),
+        ],
+        vec![vec2(0.0, -2.0), vec2(0.0, 1.5)],
+        vec![vec2(0.0, 3.2), vec2(0.0, 3.8)],
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const ALL: [Icon; 13] = [
+    const ALL: [Icon; 14] = [
         Icon::Back,
         Icon::Forward,
         Icon::Reload,
@@ -342,6 +359,7 @@ mod tests {
         Icon::Clock,
         Icon::Up,
         Icon::Down,
+        Icon::Warning,
     ];
 
     #[test]

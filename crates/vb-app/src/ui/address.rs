@@ -30,6 +30,9 @@ const FIELD_ID: &str = "address_field";
 /// Diameter of the load spinner inside the pill.
 const SPINNER_SIZE: f32 = 14.0;
 
+/// Side of the unencrypted HTTP warning icon inside the pill.
+const WARNING_SIZE: f32 = 14.0;
+
 /// What the address field keeps between frames.
 #[derive(Debug, Default)]
 pub(super) struct AddressField {
@@ -112,6 +115,11 @@ impl AddressField {
                 ui.set_width((width - margins).max(0.0));
                 ui.set_height(METRICS.control_height - 2.0 * LINE_WIDTH);
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    let insecure = !self.editing
+                        && is_insecure_http(state.and_then(|state| state.url.as_deref()));
+                    if insecure {
+                        insecure_indicator(ui, strings);
+                    }
                     let blocked = state.map_or(0, |state| state.blocked);
                     let badge = Badge::new(ui, blocked, info.site.as_ref());
                     let zoom = ZoomBadge::new(ui, info.zoom);
@@ -236,6 +244,42 @@ impl AddressField {
     }
 }
 
+/// Subtle warning triangle shown on remote unencrypted `http://` pages.
+fn insecure_indicator(ui: &mut egui::Ui, strings: &Strings) {
+    let (rect, response) =
+        ui.allocate_exact_size(vec2(WARNING_SIZE, METRICS.control_height), Sense::hover());
+    let palette = style::palette(ui.ctx());
+    let stroke = Stroke::new(METRICS.icon_stroke * 0.85, color(palette.accent_strong));
+    icons::paint(
+        ui.painter(),
+        Icon::Warning,
+        rect.center(),
+        WARNING_SIZE,
+        stroke,
+    );
+    response.on_hover_text(strings.get(Text::ConnectionInsecure));
+}
+
+/// Whether `url` is a remote unencrypted `http://` page (loopback excluded).
+fn is_insecure_http(url: Option<&str>) -> bool {
+    let Some(rest) = url.and_then(|url| url.strip_prefix("http://")) else {
+        return false;
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host_port = authority
+        .rsplit_once('@')
+        .map_or(authority, |(_, host)| host);
+    let host = if let Some(v6) = host_port.strip_prefix('[') {
+        v6.split(']').next().unwrap_or("")
+    } else {
+        host_port.split(':').next().unwrap_or("")
+    };
+    !host.is_empty()
+        && !host.eq_ignore_ascii_case("localhost")
+        && host != "127.0.0.1"
+        && host != "::1"
+}
+
 /// The star that bookmarks the page, filled when it is a bookmark.
 fn star(ui: &mut egui::Ui, bookmarked: bool, strings: &Strings, actions: &mut Vec<Action>) {
     let size = ButtonSize::SMALL;
@@ -340,5 +384,17 @@ mod tests {
             let long = format!("https://example.com/{}", "segment/".repeat(40));
             assert_eq!(one_line(ui, &long).rows.len(), 1);
         });
+    }
+
+    #[test]
+    fn insecure_http_flags_remote_http_only() {
+        assert!(is_insecure_http(Some("http://example.com/page")));
+        assert!(is_insecure_http(Some("http://example.com:8080/a")));
+        assert!(!is_insecure_http(Some("https://example.com/")));
+        assert!(!is_insecure_http(Some("http://localhost:8080/")));
+        assert!(!is_insecure_http(Some("http://127.0.0.1/test")));
+        assert!(!is_insecure_http(Some("http://[::1]:3000/")));
+        assert!(!is_insecure_http(Some("vbrowser://settings/")));
+        assert!(!is_insecure_http(None));
     }
 }

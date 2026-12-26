@@ -109,6 +109,7 @@ impl Running {
         self.session.on_command(command);
         match command {
             Command::NewTab => self.new_tab(),
+            Command::NewPrivateWindow => self.open_private_window(),
             Command::CloseTab => {
                 if let Some(active) = self.tabs.active() {
                     self.close_tab(active);
@@ -211,6 +212,7 @@ impl Running {
             Action::ResetZoom => self.zoom_active(ZoomStep::Reset),
             Action::SetPopupsAllowed(allowed) => self.set_popups_allowed(allowed),
             Action::NewTab => self.new_tab(),
+            Action::NewPrivateWindow => self.open_private_window(),
             Action::CloseTab(tab) => self.close_tab(tab),
             Action::ActivateTab(tab) => self.activate_tab(tab),
             Action::SetSiteBlocking { site, blocking } => {
@@ -270,6 +272,22 @@ impl Running {
     fn new_tab(&mut self) {
         self.open_tab();
         self.ui.focus_address();
+    }
+
+    /// Launches a separate temporary-profile window (ADR 0027) so it stays
+    /// fully isolated from this profile's cookies and storage.
+    fn open_private_window(&self) {
+        let executable = std::env::var_os("APPIMAGE")
+            .map(std::path::PathBuf::from)
+            .map_or_else(std::env::current_exe, Ok);
+        match executable.and_then(|exe| {
+            std::process::Command::new(exe)
+                .arg("--temporary-profile")
+                .spawn()
+        }) {
+            Ok(_) => tracing::info!("opened a temporary-profile window"),
+            Err(error) => tracing::error!(%error, "could not open a private window"),
+        }
     }
 
     pub(super) fn activate_tab(&mut self, tab: TabId) {

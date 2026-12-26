@@ -184,6 +184,8 @@ texts! {
     SettingsLanguageHint => "settings_language_hint",
     Menu => "menu",
     FullScreen => "full_screen",
+    NewPrivateWindow => "new_private_window",
+    ConnectionInsecure => "connection_insecure",
 }
 
 impl Text {

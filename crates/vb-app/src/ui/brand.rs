@@ -27,12 +27,17 @@ struct Entry {
 }
 
 /// Top section: actions on the current window or page.
-fn window_entries() -> [Entry; 3] {
+fn window_entries() -> [Entry; 4] {
     [
         Entry {
             label: Text::NewTab,
             shortcut: "Ctrl+T",
             action: Action::NewTab,
+        },
+        Entry {
+            label: Text::NewPrivateWindow,
+            shortcut: "Ctrl+Shift+N",
+            action: Action::NewPrivateWindow,
         },
         Entry {
             label: Text::FindHint,
