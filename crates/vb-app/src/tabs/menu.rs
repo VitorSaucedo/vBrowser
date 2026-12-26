@@ -13,6 +13,13 @@ impl BrowserTabs {
         self.strip.move_to(tab, index)
     }
 
+    /// Pins or unpins `tab`. Pinned tabs stay compact on the left and are
+    /// spared when closing other tabs.
+    pub(crate) fn toggle_pin(&mut self, tab: TabId) -> bool {
+        let next = !self.strip.is_pinned(tab);
+        self.strip.set_pinned(tab, next)
+    }
+
     /// Reloads `tab`'s page. A suspended tab loads afresh anyway once shown.
     pub(crate) fn reload_tab(&self, engine: &Engine, tab: TabId) {
         if let Some(TabPage::Live(page)) = self.pages.get(&tab) {
@@ -73,26 +80,35 @@ impl BrowserTabs {
         self.activate(engine, copy, now);
     }
 
-    /// Closes every tab but `keep`, which becomes the active one.
+    /// Closes every unpinned tab except `keep`, which becomes active.
     pub(crate) fn close_others(&mut self, engine: &mut Engine, keep: TabId, now: Instant) {
         if !self.strip.contains(keep) {
             return;
         }
         // Showing `keep` first spares waking up a neighbor of each closed tab.
         self.activate(engine, keep, now);
-        let others: Vec<TabId> = self.strip.iter().filter(|tab| *tab != keep).collect();
+        let others: Vec<TabId> = self
+            .strip
+            .iter()
+            .filter(|tab| *tab != keep && !self.strip.is_pinned(*tab))
+            .collect();
         for tab in others {
             self.close(engine, tab, now);
         }
     }
 
-    /// Closes the tabs right of `tab`. If the active one is among them,
+    /// Closes unpinned tabs right of `tab`. If the active one is among them,
     /// `tab` becomes active.
     pub(crate) fn close_to_right(&mut self, engine: &mut Engine, tab: TabId, now: Instant) {
         let Some(index) = self.strip.index_of(tab) else {
             return;
         };
-        let right: Vec<TabId> = self.strip.iter().skip(index + 1).collect();
+        let right: Vec<TabId> = self
+            .strip
+            .iter()
+            .skip(index + 1)
+            .filter(|tab| !self.strip.is_pinned(*tab))
+            .collect();
         if self
             .strip
             .active()

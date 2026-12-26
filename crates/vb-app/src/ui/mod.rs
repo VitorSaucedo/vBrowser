@@ -94,6 +94,7 @@ pub(crate) enum Action {
     /// The tab menu's choices.
     ReloadTab(TabId),
     DuplicateTab(TabId),
+    TogglePinTab(TabId),
     SuspendTab(TabId),
     SuspendOtherTabs(TabId),
     CloseOtherTabs(TabId),
@@ -125,6 +126,8 @@ pub(crate) struct TabInfo {
     pub(crate) playing: bool,
     /// Whether the tab's page was closed to save memory and reloads on click.
     pub(crate) suspended: bool,
+    /// Whether the tab is pinned to the left of the strip.
+    pub(crate) pinned: bool,
     /// Whether the page is a bookmark; only known for the active tab, and
     /// `None` for pages that cannot be bookmarked.
     pub(crate) bookmarked: Option<bool>,

@@ -248,6 +248,7 @@ impl BrowserTabs {
                 bookmarked: None,
                 playing: self.activity.is_playing(tab),
                 suspended: matches!(self.pages.get(&tab), Some(TabPage::Suspended(_))),
+                pinned: self.strip.is_pinned(tab),
             })
             .collect()
     }

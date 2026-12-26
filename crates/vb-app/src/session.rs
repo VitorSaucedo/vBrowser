@@ -145,6 +145,7 @@ fn action_changes(action: &Action) -> bool {
         | Action::ActivateTab(_)
         | Action::MoveTab { .. }
         | Action::DuplicateTab(_)
+        | Action::TogglePinTab(_)
         | Action::CloseOtherTabs(_)
         | Action::CloseTabsToRight(_)
         | Action::ReopenClosedTab
@@ -182,6 +183,7 @@ mod tests {
             url: url.to_owned(),
             title: None,
             active: true,
+            pinned: false,
         }
     }
 
@@ -296,6 +298,7 @@ mod tests {
                 index: 0,
             },
             Action::DuplicateTab(tab_id),
+            Action::TogglePinTab(tab_id),
             Action::CloseOtherTabs(tab_id),
             Action::CloseTabsToRight(tab_id),
             Action::ReopenClosedTab,

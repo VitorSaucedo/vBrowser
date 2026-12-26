@@ -135,6 +135,8 @@ popups_block_again = Bloquear pop-ups de novo
 # Menu das abas
 tab_reload = Recarregar
 tab_duplicate = Duplicar aba
+tab_pin = Fixar aba
+tab_unpin = Desafixar aba
 tab_suspend = Suspender aba
 tab_suspend_others = Suspender as outras abas
 tab_suspended = Suspensa — clique para recarregar

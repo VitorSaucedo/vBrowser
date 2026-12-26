@@ -226,6 +226,7 @@ impl Running {
             Action::MoveTab { .. }
             | Action::ReloadTab(_)
             | Action::DuplicateTab(_)
+            | Action::TogglePinTab(_)
             | Action::SuspendTab(_)
             | Action::SuspendOtherTabs(_)
             | Action::CloseOtherTabs(_)
