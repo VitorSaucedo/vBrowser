@@ -130,6 +130,9 @@ popups_block_again = Block pop-ups again
 # Tab menu
 tab_reload = Reload
 tab_duplicate = Duplicate tab
+tab_suspend = Suspend tab
+tab_suspend_others = Suspend other tabs
+tab_suspended = Suspended — click to reload
 tab_close_others = Close other tabs
 tab_close_right = Close tabs to the right
 tab_reopen_closed = Reopen closed tab

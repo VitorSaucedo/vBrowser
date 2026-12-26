@@ -20,6 +20,39 @@ impl BrowserTabs {
         }
     }
 
+    /// Suspends `tab` to free its memory now, unless it is active or playing
+    /// media.
+    pub(crate) fn suspend_tab(&mut self, engine: &mut Engine, tab: TabId) -> bool {
+        if self.strip.active() == Some(tab) || self.activity.is_playing(tab) {
+            return false;
+        }
+        let suspended = self.suspend_one(engine, tab);
+        if suspended {
+            tracing::debug!(?tab, "suspended tab on demand");
+        }
+        suspended
+    }
+
+    /// Suspends every other live tab except `keep`, the active tab and tabs
+    /// playing media.
+    pub(crate) fn suspend_others(&mut self, engine: &mut Engine, keep: TabId) -> bool {
+        let targets: Vec<TabId> = self
+            .strip
+            .iter()
+            .filter(|&tab| {
+                tab != keep && self.strip.active() != Some(tab) && !self.activity.is_playing(tab)
+            })
+            .collect();
+        let mut any = false;
+        for tab in targets {
+            if self.suspend_one(engine, tab) {
+                tracing::debug!(?tab, "suspended other tab on demand");
+                any = true;
+            }
+        }
+        any
+    }
+
     /// Opens `tab`'s address again in a new tab right after it, and shows
     /// it; `start` when `tab` shows the new tab page. Its history is not
     /// copied: Servo cannot.

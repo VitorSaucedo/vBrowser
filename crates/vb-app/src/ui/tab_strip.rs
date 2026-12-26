@@ -2,8 +2,8 @@
 
 use egui::text::{LayoutJob, TextWrapping};
 use egui::{
-    CornerRadius, FontId, Image, Rect, Response, Sense, Spinner, Stroke, StrokeKind, Vec2, pos2,
-    vec2,
+    Button, Color32, CornerRadius, FontId, Image, Rect, Response, Sense, Spinner, Stroke,
+    StrokeKind, Vec2, pos2, vec2,
 };
 use vb_engine::{LoadState, PageState};
 use vb_tabs::TabId;
@@ -99,10 +99,16 @@ pub(super) fn chip(
     let radius = CornerRadius::same(METRICS.pill_radius);
     let fill = if hovered {
         palette.border
+    } else if tab.suspended {
+        palette.background
     } else {
         palette.chip
     };
     painter.rect_filled(rect, radius, color(fill));
+    if tab.suspended && !hovered {
+        let outline = Stroke::new(LINE_WIDTH, color(palette.border));
+        painter.rect_stroke(rect, radius, outline, StrokeKind::Inside);
+    }
     if response.has_focus() {
         let ring = Stroke::new(LINE_WIDTH, color(palette.accent));
         painter.rect_stroke(rect, radius, ring, StrokeKind::Inside);
@@ -132,7 +138,11 @@ pub(super) fn chip(
         left += SPINNER_SIZE + gap;
     } else if let Some(favicon) = tab.favicon {
         let size = Vec2::splat(FAVICON_SIZE);
-        Image::new((favicon, size)).paint_at(ui, square(left, FAVICON_SIZE));
+        let mut image = Image::new((favicon, size));
+        if tab.suspended && !hovered {
+            image = image.tint(Color32::from_white_alpha(160));
+        }
+        image.paint_at(ui, square(left, FAVICON_SIZE));
         left += FAVICON_SIZE + gap;
     }
     if tab.playing {
@@ -175,27 +185,43 @@ pub(super) fn chip(
         actions.push(Action::ActivateTab(tab.tab));
     }
     close.on_hover_text(strings.get(Text::CloseTab));
-    let response = if tab.playing {
-        response.on_hover_text(format!("{text}\n{}", strings.get(Text::TabPlaying)))
-    } else {
-        response.on_hover_text(text)
-    };
-    response.context_menu(|ui| menu(ui, tab.tab, strings, actions));
+    let response = response.on_hover_text(tooltip_text(text, tab.playing, tab.suspended, strings));
+    response.context_menu(|ui| menu(ui, tab, strings, actions));
     response
 }
 
+fn tooltip_text(title: &str, playing: bool, suspended: bool, strings: &Strings) -> String {
+    if playing {
+        format!("{title}\n{}", strings.get(Text::TabPlaying))
+    } else if suspended {
+        format!("{title}\n{}", strings.get(Text::TabSuspended))
+    } else {
+        title.to_owned()
+    }
+}
+
 /// The tab menu, on a right click.
-fn menu(ui: &mut egui::Ui, tab: TabId, strings: &Strings, actions: &mut Vec<Action>) {
+fn menu(ui: &mut egui::Ui, tab: &TabInfo, strings: &Strings, actions: &mut Vec<Action>) {
+    let id = tab.tab;
     let items = [
-        (Text::TabReload, Action::ReloadTab(tab)),
-        (Text::TabDuplicate, Action::DuplicateTab(tab)),
-        (Text::CloseTab, Action::CloseTab(tab)),
-        (Text::TabCloseOthers, Action::CloseOtherTabs(tab)),
-        (Text::TabCloseRight, Action::CloseTabsToRight(tab)),
-        (Text::TabReopenClosed, Action::ReopenClosedTab),
+        (Text::TabReload, Action::ReloadTab(id), true),
+        (Text::TabDuplicate, Action::DuplicateTab(id), true),
+        (
+            Text::TabSuspend,
+            Action::SuspendTab(id),
+            !tab.suspended && !tab.playing,
+        ),
+        (Text::TabSuspendOthers, Action::SuspendOtherTabs(id), true),
+        (Text::CloseTab, Action::CloseTab(id), true),
+        (Text::TabCloseOthers, Action::CloseOtherTabs(id), true),
+        (Text::TabCloseRight, Action::CloseTabsToRight(id), true),
+        (Text::TabReopenClosed, Action::ReopenClosedTab, true),
     ];
-    for (label, action) in items {
-        if ui.button(strings.get(label)).clicked() {
+    for (label, action, enabled) in items {
+        if ui
+            .add_enabled(enabled, Button::new(strings.get(label)))
+            .clicked()
+        {
             actions.push(action);
             ui.close();
         }
@@ -295,5 +321,13 @@ mod tests {
         assert_eq!(label(None), None);
         assert_eq!(label(Some(&state(None, None))), None);
         assert_eq!(label(Some(&state(None, Some("https://")))), None);
+    }
+
+    #[test]
+    fn tooltip_mentions_playing_or_suspended_state() {
+        let strings = Strings::load(vb_storage::Language::English).unwrap();
+        assert_eq!(tooltip_text("Servo", false, false, &strings), "Servo");
+        assert!(tooltip_text("Servo", false, true, &strings).contains("Suspended"));
+        assert!(tooltip_text("Servo", true, false, &strings).contains("Playing"));
     }
 }

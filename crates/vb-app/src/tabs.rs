@@ -204,18 +204,27 @@ impl BrowserTabs {
             .to_suspend(self.policy, &live, self.strip.active(), now);
         let mut suspended_any = false;
         for tab in chosen {
-            let Some(TabPage::Live(page)) = self.pages.get(&tab) else {
-                continue;
-            };
-            let page = *page;
-            if let Some(suspended) = engine.suspend_page(page) {
+            if self.suspend_one(engine, tab) {
                 tracing::debug!(?tab, "suspended idle tab");
-                self.by_page.remove(&page);
-                self.pages.insert(tab, TabPage::Suspended(suspended));
                 suspended_any = true;
             }
         }
         suspended_any
+    }
+
+    /// Suspends one live tab; returns `false` if already suspended or unable
+    /// to suspend (active tab or no address yet).
+    pub(super) fn suspend_one(&mut self, engine: &mut Engine, tab: TabId) -> bool {
+        let Some(TabPage::Live(page)) = self.pages.get(&tab) else {
+            return false;
+        };
+        let page = *page;
+        let Some(suspended) = engine.suspend_page(page) else {
+            return false;
+        };
+        self.by_page.remove(&page);
+        self.pages.insert(tab, TabPage::Suspended(suspended));
+        true
     }
 
     /// When the next tab becomes idle enough to suspend.
@@ -238,6 +247,7 @@ impl BrowserTabs {
                 favicon: None,
                 bookmarked: None,
                 playing: self.activity.is_playing(tab),
+                suspended: matches!(self.pages.get(&tab), Some(TabPage::Suspended(_))),
             })
             .collect()
     }
