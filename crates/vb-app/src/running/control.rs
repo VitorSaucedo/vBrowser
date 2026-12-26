@@ -183,6 +183,7 @@ impl Running {
         match action {
             Action::Go(text) => {
                 if let Some(address) = omnibox::resolve(&text, self.search) {
+                    let address = self.clean_address(address);
                     self.engine.load(address);
                 }
             }
@@ -266,6 +267,7 @@ impl Running {
 
     /// Opens `address` in a new tab at the end and makes it active.
     pub(super) fn open_tab_at(&mut self, address: WebAddress) {
+        let address = self.clean_address(address);
         self.tabs.open(&mut self.engine, address, Instant::now());
     }
 
@@ -341,6 +343,7 @@ impl Running {
             self.scheme = scheme;
             self.window.request_redraw();
         }
+        self.apply_force_dark();
     }
 
     /// Shows the interface in `language`. The internal pages follow the

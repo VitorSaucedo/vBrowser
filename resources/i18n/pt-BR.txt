@@ -204,3 +204,10 @@ menu = Menu
 full_screen = Tela cheia
 new_private_window = Nova janela privada
 connection_insecure = Não seguro — esta página usa HTTP sem criptografia
+
+# Recursos embutidos (vb-features)
+settings_features = Recursos embutidos
+settings_tracking_params = Remover parâmetros de rastreamento dos endereços
+settings_tracking_params_hint = Remove utm_*, fbclid, gclid e similares ao abrir um endereço. Custo de memória: 0 KB.
+settings_force_dark = Forçar modo escuro em sites claros
+settings_force_dark_hint = Inverte páginas que não têm tema escuro quando o Vbrowser está no modo escuro. Desligado por padrão; pode distorcer alguns sites. Custo de memória: ~16 KB.

@@ -205,3 +205,10 @@ menu = Menu
 full_screen = Full screen
 new_private_window = New private window
 connection_insecure = Not secure — this page uses unencrypted HTTP
+
+# Built-in features (vb-features)
+settings_features = Built-in features
+settings_tracking_params = Remove tracking parameters from addresses
+settings_tracking_params_hint = Strips utm_*, fbclid, gclid and similar parameters when opening an address. Memory cost: 0 KB.
+settings_force_dark = Force dark mode on light sites
+settings_force_dark_hint = Inverts pages that do not offer a dark theme when Vbrowser is in dark mode. Off by default; may look odd on some sites. Memory cost: ~16 KB.

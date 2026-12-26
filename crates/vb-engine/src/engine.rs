@@ -344,6 +344,13 @@ impl Engine {
         self.pages.set_scheme(scheme);
     }
 
+    /// Sets or clears a forced dark stylesheet injected into light-only web
+    /// pages (`http`/`https`) that do not declare a dark color scheme.
+    /// Applies immediately to open pages and to pages loaded afterwards.
+    pub fn set_force_dark(&self, css: Option<&str>) {
+        self.pages.set_force_dark(css);
+    }
+
     /// Follows a change in the window's HiDPI scale factor, for every page.
     pub fn set_scale_factor(&self, scale: ScaleFactor) {
         self.pages.set_scale(scale);
