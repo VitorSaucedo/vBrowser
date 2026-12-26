@@ -122,6 +122,7 @@ fn command_changes(command: Command) -> bool {
         | Command::GoToTab(_)
         | Command::GoToLastTab => true,
         Command::FocusAddress
+        | Command::NewPrivateWindow
         | Command::ToggleBookmark
         | Command::Find
         | Command::FindNext
@@ -152,6 +153,7 @@ fn action_changes(action: &Action) -> bool {
         | Action::OpenSettings => true,
         Action::Go(_)
         | Action::AddressTyped(_)
+        | Action::NewPrivateWindow
         | Action::ToggleBookmark
         | Action::FindTyped(_)
         | Action::FindStep(_)

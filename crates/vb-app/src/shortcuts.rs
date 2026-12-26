@@ -8,6 +8,8 @@ use crate::zoom::ZoomStep;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Command {
     NewTab,
+    /// Opens a separate window with a temporary profile (Ctrl+Shift+N).
+    NewPrivateWindow,
     CloseTab,
     NextTab,
     PreviousTab,
@@ -99,7 +101,9 @@ fn ctrl_character(text: &str, shift: bool) -> Option<Command> {
     if shift {
         return match text {
             "t" => Some(Command::ReopenClosedTab),
+            "n" => Some(Command::NewPrivateWindow),
             "o" => Some(Command::OpenBookmarks),
+            "g" => Some(Command::FindPrevious),
             // There is no reload that skips the cache in Servo 0.9.0.
             "r" => Some(Command::Reload),
             _ => None,
@@ -113,6 +117,7 @@ fn ctrl_character(text: &str, shift: bool) -> Option<Command> {
         "h" => Some(Command::OpenHistory),
         "d" => Some(Command::ToggleBookmark),
         "f" => Some(Command::Find),
+        "g" => Some(Command::FindNext),
         "r" => Some(Command::Reload),
         "0" => Some(Command::Zoom(ZoomStep::Reset)),
         "9" => Some(Command::GoToLastTab),
@@ -127,6 +132,7 @@ fn alt_command(key: &Key) -> Option<Command> {
     match key {
         Key::Named(NamedKey::ArrowLeft) => Some(Command::Back),
         Key::Named(NamedKey::ArrowRight) => Some(Command::Forward),
+        Key::Character(text) if text.eq_ignore_ascii_case("d") => Some(Command::FocusAddress),
         _ => None,
     }
 }
@@ -137,6 +143,7 @@ fn plain_command(key: &Key, shift: bool, context: Context) -> Option<Command> {
         Key::Named(NamedKey::F3) if shift => Some(Command::FindPrevious),
         Key::Named(NamedKey::F3) => Some(Command::FindNext),
         Key::Named(NamedKey::F5) => Some(Command::Reload),
+        Key::Named(NamedKey::F6) if !shift => Some(Command::FocusAddress),
         Key::Named(NamedKey::F11) => Some(Command::ToggleFullScreen),
         Key::Named(NamedKey::Escape) if context.page_full_screen => {
             Some(Command::ExitPageFullScreen)
@@ -178,6 +185,7 @@ mod tests {
         assert_eq!(ctrl("h"), Some(Command::OpenHistory));
         assert_eq!(ctrl("d"), Some(Command::ToggleBookmark));
         assert_eq!(ctrl("f"), Some(Command::Find));
+        assert_eq!(ctrl("g"), Some(Command::FindNext));
         assert_eq!(ctrl("r"), Some(Command::Reload));
         // Caps Lock reports upper case.
         assert_eq!(ctrl("T"), Some(Command::NewTab));
@@ -188,6 +196,10 @@ mod tests {
         let ctrl_shift = CTRL | ModifiersState::SHIFT;
         let reopen = command(&character("T"), ctrl_shift, IDLE);
         assert_eq!(reopen, Some(Command::ReopenClosedTab));
+        let private = command(&character("N"), ctrl_shift, IDLE);
+        assert_eq!(private, Some(Command::NewPrivateWindow));
+        let find_prev = command(&character("G"), ctrl_shift, IDLE);
+        assert_eq!(find_prev, Some(Command::FindPrevious));
         let reload = command(&character("R"), ctrl_shift, IDLE);
         assert_eq!(reload, Some(Command::Reload));
         let bookmarks = command(&character("O"), ctrl_shift, IDLE);
@@ -237,6 +249,8 @@ mod tests {
         assert_eq!(f3, Some(Command::FindNext));
         let shift_f3 = command(&named(NamedKey::F3), ModifiersState::SHIFT, IDLE);
         assert_eq!(shift_f3, Some(Command::FindPrevious));
+        let f6 = command(&named(NamedKey::F6), NONE, IDLE);
+        assert_eq!(f6, Some(Command::FocusAddress));
         let f11 = command(&named(NamedKey::F11), NONE, IDLE);
         assert_eq!(f11, Some(Command::ToggleFullScreen));
     }
@@ -248,6 +262,10 @@ mod tests {
         let right = command(&named(NamedKey::ArrowRight), alt, IDLE);
         assert_eq!(left, Some(Command::Back));
         assert_eq!(right, Some(Command::Forward));
+        assert_eq!(
+            command(&character("d"), alt, IDLE),
+            Some(Command::FocusAddress)
+        );
         // Plain arrows move through the page or the text.
         assert_eq!(command(&named(NamedKey::ArrowLeft), NONE, IDLE), None);
         let alt_shift = alt | ModifiersState::SHIFT;

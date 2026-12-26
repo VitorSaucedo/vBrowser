@@ -194,3 +194,5 @@ settings_language_hint = Vale para o Vbrowser, não para os sites. Páginas do V
 # Menu principal (botão da marca na barra)
 menu = Menu
 full_screen = Tela cheia
+new_private_window = Nova janela privada
+connection_insecure = Não seguro — esta página usa HTTP sem criptografia

@@ -82,6 +82,8 @@ pub(crate) enum Action {
     /// or block them again.
     SetPopupsAllowed(bool),
     NewTab,
+    /// Open a separate temporary-profile window.
+    NewPrivateWindow,
     CloseTab(TabId),
     ActivateTab(TabId),
     /// Put a tab at `index` in the row (0 is the leftmost), after a drag.

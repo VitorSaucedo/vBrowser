@@ -195,3 +195,5 @@ settings_language_hint = Applies to Vbrowser, not to sites. Vbrowser pages alrea
 # Main menu (the brand button in the toolbar)
 menu = Menu
 full_screen = Full screen
+new_private_window = New private window
+connection_insecure = Not secure — this page uses unencrypted HTTP
