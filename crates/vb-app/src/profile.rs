@@ -9,6 +9,18 @@ use vb_engine::WebStorage;
 use vb_storage::{Database, Os, Profile, ProfileError, Settings, StorageError};
 
 use crate::cli::ProfileMode;
+use crate::instance::{self, AcquireOutcome, InstanceServer};
+
+/// What opening the profile decided the process should do.
+#[derive(Debug)]
+pub(crate) enum OpenOutcome {
+    /// Proceed to start the browser window with this startup state.
+    Start(Box<Startup>),
+    /// Another instance owns the profile and accepted our command line args.
+    Forwarded,
+    /// Another instance owns the profile and could not be reached.
+    AlreadyRunning(String),
+}
 
 /// What startup found in the profile.
 #[derive(Debug)]
@@ -23,6 +35,8 @@ pub(crate) struct Startup {
     /// Where downloaded filter lists are kept; `None` without a usable
     /// profile and database, so the bundled lists stay in use.
     pub(crate) filters_dir: Option<PathBuf>,
+    /// Single-instance lock and IPC listener for a persistent profile.
+    pub(crate) instance: Option<InstanceServer>,
     /// What happened, to log once Servo has installed the logger.
     pub(crate) report: Report,
 }
@@ -32,6 +46,7 @@ pub(crate) struct Startup {
 pub(crate) struct Report {
     profile: ProfileOutcome,
     settings: SettingsOutcome,
+    instance_lock_error: Option<String>,
 }
 
 #[derive(Debug)]
@@ -71,6 +86,9 @@ impl Report {
                 "could not open the profile; pages keep no data after closing"
             ),
         }
+        if let Some(error) = &self.instance_lock_error {
+            tracing::warn!(%error, "could not lock the profile; single-instance guard off");
+        }
         match &self.settings {
             SettingsOutcome::Loaded { invalid } => {
                 for key in invalid {
@@ -85,14 +103,19 @@ impl Report {
     }
 }
 
-/// Opens the profile `mode` asks for, in its platform location.
-pub(crate) fn open(mode: ProfileMode) -> Startup {
-    open_with(mode, || {
+/// Opens the profile `mode` asks for, in its platform location. If another
+/// instance already owns the persistent profile, forwards `args` to it.
+pub(crate) fn open(mode: ProfileMode, args: &[String]) -> OpenOutcome {
+    open_with(mode, args, || {
         Profile::default_dir(Os::CURRENT, |name| std::env::var_os(name))
     })
 }
 
-fn open_with(mode: ProfileMode, locate: impl FnOnce() -> Result<PathBuf, ProfileError>) -> Startup {
+fn open_with(
+    mode: ProfileMode,
+    args: &[String],
+    locate: impl FnOnce() -> Result<PathBuf, ProfileError>,
+) -> OpenOutcome {
     let profile = if mode == ProfileMode::Temporary {
         ProfileOutcome::Temporary
     } else {
@@ -100,6 +123,19 @@ fn open_with(mode: ProfileMode, locate: impl FnOnce() -> Result<PathBuf, Profile
             Ok(profile) => ProfileOutcome::Opened(profile),
             Err(error) => ProfileOutcome::Failed(error),
         }
+    };
+    let (instance, instance_lock_error) = match &profile {
+        ProfileOutcome::Opened(opened) => {
+            match instance::acquire(&opened.lock_path(), &opened.socket_path(), args) {
+                AcquireOutcome::Primary(server) => (Some(server), None),
+                AcquireOutcome::Forwarded => return OpenOutcome::Forwarded,
+                AcquireOutcome::AlreadyRunning(error) => {
+                    return OpenOutcome::AlreadyRunning(error);
+                }
+                AcquireOutcome::LockError(error) => (None, Some(error.to_string())),
+            }
+        }
+        ProfileOutcome::Temporary | ProfileOutcome::Failed(_) => (None, None),
     };
     let (storage, (settings, database, settings_outcome)) = match &profile {
         ProfileOutcome::Opened(opened) => (
@@ -115,16 +151,18 @@ fn open_with(mode: ProfileMode, locate: impl FnOnce() -> Result<PathBuf, Profile
         (ProfileOutcome::Opened(opened), Some(_)) => Some(opened.filters_dir()),
         _ => None,
     };
-    Startup {
+    OpenOutcome::Start(Box::new(Startup {
         storage,
         settings,
         database,
         filters_dir,
+        instance,
         report: Report {
             profile,
             settings: settings_outcome,
+            instance_lock_error,
         },
-    }
+    }))
 }
 
 /// The stored settings and the open database, or the defaults and no
@@ -168,22 +206,32 @@ mod tests {
         }
     }
 
+    fn start(outcome: OpenOutcome) -> Startup {
+        match outcome {
+            OpenOutcome::Start(startup) => *startup,
+            other => panic!("expected startup, got {other:?}"),
+        }
+    }
+
     #[test]
     fn temporary_mode_never_touches_the_profile() {
-        let startup = open_with(ProfileMode::Temporary, || {
+        let startup = start(open_with(ProfileMode::Temporary, &[], || {
             panic!("the profile must not be located")
-        });
+        }));
         assert_eq!(startup.storage, WebStorage::Temporary);
         assert_eq!(startup.settings, Settings::default());
         assert!(startup.database.is_none());
         assert!(startup.filters_dir.is_none());
+        assert!(startup.instance.is_none());
         assert!(matches!(startup.report.profile, ProfileOutcome::Temporary));
     }
 
     #[test]
     fn default_mode_keeps_pages_data_in_the_profile() {
         let scratch = Scratch::new("default");
-        let startup = open_with(ProfileMode::Default, || Ok(scratch.0.clone()));
+        let startup = start(open_with(ProfileMode::Default, &[], || {
+            Ok(scratch.0.clone())
+        }));
         assert_eq!(
             startup.storage,
             WebStorage::Persistent(scratch.0.join("web"))
@@ -194,6 +242,20 @@ mod tests {
             SettingsOutcome::Loaded { .. }
         ));
         assert_eq!(startup.filters_dir, Some(scratch.0.join("filters")));
+        assert!(startup.instance.is_some());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn opening_an_in_use_profile_forwards_arguments_to_the_owner() {
+        let scratch = Scratch::new("single-instance");
+        let first = start(open_with(ProfileMode::Default, &[], || {
+            Ok(scratch.0.clone())
+        }));
+        let args = vec!["https://servo.org".to_owned()];
+        let second = open_with(ProfileMode::Default, &args, || Ok(scratch.0.clone()));
+        assert!(matches!(second, OpenOutcome::Forwarded));
+        assert_eq!(first.instance.as_ref().unwrap().take_requests(), vec![args]);
     }
 
     #[test]
@@ -209,7 +271,9 @@ mod tests {
             .unwrap()
             .save_settings(&stored)
             .unwrap();
-        let startup = open_with(ProfileMode::Default, || Ok(scratch.0.clone()));
+        let startup = start(open_with(ProfileMode::Default, &[], || {
+            Ok(scratch.0.clone())
+        }));
         assert_eq!(startup.settings, stored);
         assert!(startup.database.is_some());
     }
@@ -219,7 +283,9 @@ mod tests {
         let scratch = Scratch::new("unreadable");
         let profile = Profile::open(scratch.0.clone()).unwrap();
         std::fs::write(profile.database_path(), b"not a database").unwrap();
-        let startup = open_with(ProfileMode::Default, || Ok(scratch.0.clone()));
+        let startup = start(open_with(ProfileMode::Default, &[], || {
+            Ok(scratch.0.clone())
+        }));
         assert_eq!(startup.settings, Settings::default());
         assert!(
             startup.database.is_none(),
@@ -236,11 +302,12 @@ mod tests {
 
     #[test]
     fn an_unusable_profile_falls_back_to_temporary_storage() {
-        let startup = open_with(ProfileMode::Default, || {
+        let startup = start(open_with(ProfileMode::Default, &[], || {
             Err(ProfileError::NoDataDir("HOME"))
-        });
+        }));
         assert_eq!(startup.storage, WebStorage::Temporary);
         assert_eq!(startup.settings, Settings::default());
+        assert!(startup.instance.is_none());
         assert!(matches!(startup.report.profile, ProfileOutcome::Failed(_)));
     }
 }

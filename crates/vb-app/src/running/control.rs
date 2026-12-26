@@ -332,6 +332,26 @@ impl Running {
         }
     }
 
+    /// Opens any command line arguments forwarded by another launch and
+    /// brings the window to the front.
+    pub(super) fn open_forwarded_requests(&mut self) {
+        let Some(instance) = &self.instance else {
+            return;
+        };
+        let requests = instance.take_requests();
+        if requests.is_empty() {
+            return;
+        }
+        for args in requests {
+            for address in crate::cli::startup_addresses(args, self.search) {
+                self.open_tab_at(address);
+                self.session.mark_changed();
+            }
+        }
+        self.window.focus_window();
+        self.window.request_redraw();
+    }
+
     /// Takes in the system's preference, which matters if the user chose to
     /// follow it.
     pub(super) fn follow_system_scheme(&mut self, system: Option<Scheme>) {
