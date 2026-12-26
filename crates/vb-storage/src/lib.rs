@@ -27,4 +27,5 @@ pub use settings::{
 };
 pub use sites::Site;
 pub use suggestions::VisitedPage;
+pub use text_search::fold_text;
 pub use zoom::ZoomPercent;

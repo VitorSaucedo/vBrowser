@@ -4,8 +4,9 @@
 //! tables in [`MIGRATIONS`]; a database from a newer version is refused, never
 //! downgraded or overwritten.
 
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, Transaction, params};
 
+use crate::text_search::search_text;
 use crate::{Profile, Settings};
 
 /// Database file name inside the profile.
@@ -56,7 +57,13 @@ const MIGRATIONS: &[&str] = &[
     CREATE INDEX bookmarks_by_time ON bookmarks (added_at, id);",
     // 8: look up a URL's latest visit without scanning every visit.
     "CREATE INDEX visits_by_url_time ON visits (url, visited_at DESC, id DESC);",
+    // 9: folded URL + title text for accent-insensitive search.
+    "ALTER TABLE visits ADD COLUMN search_text TEXT NOT NULL DEFAULT '';
+    ALTER TABLE bookmarks ADD COLUMN search_text TEXT NOT NULL DEFAULT '';",
 ];
+
+/// Zero-based index of migration 9 in [`MIGRATIONS`].
+const SEARCH_TEXT_MIGRATION: usize = 8;
 
 /// Why the database cannot be used.
 #[derive(Debug, thiserror::Error)]
@@ -121,6 +128,9 @@ impl Database {
         for (version, sql) in MIGRATIONS.iter().enumerate().skip(found as usize) {
             let transaction = connection.unchecked_transaction()?;
             transaction.execute_batch(sql)?;
+            if version == SEARCH_TEXT_MIGRATION {
+                backfill_search_text(&transaction)?;
+            }
             transaction.pragma_update(None, "user_version", version as u32 + 1)?;
             transaction.commit()?;
         }
@@ -152,6 +162,38 @@ impl Database {
         transaction.commit()?;
         Ok(())
     }
+}
+
+/// Fills `search_text` for visits and bookmarks created before migration 9.
+fn backfill_search_text(transaction: &Transaction<'_>) -> Result<(), StorageError> {
+    let visits: Vec<(i64, String, Option<String>)> = {
+        let mut statement = transaction.prepare("SELECT id, url, title FROM visits")?;
+        statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+            .collect::<Result<_, _>>()?
+    };
+    {
+        let mut update = transaction.prepare("UPDATE visits SET search_text = ?2 WHERE id = ?1")?;
+        for (id, url, title) in visits {
+            let folded = search_text(&url, title.as_deref());
+            update.execute(params![id, folded])?;
+        }
+    }
+    let bookmarks: Vec<(i64, String, String)> = {
+        let mut statement = transaction.prepare("SELECT id, url, title FROM bookmarks")?;
+        statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+            .collect::<Result<_, _>>()?
+    };
+    {
+        let mut update =
+            transaction.prepare("UPDATE bookmarks SET search_text = ?2 WHERE id = ?1")?;
+        for (id, url, title) in bookmarks {
+            let folded = search_text(&url, Some(&title));
+            update.execute(params![id, folded])?;
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -242,7 +284,7 @@ mod tests {
             error,
             StorageError::NewerSchema {
                 found: 99,
-                known: 8
+                known: 9
             }
         ));
         let version: u32 = Connection::open(&path)
@@ -289,5 +331,44 @@ mod tests {
             )
             .unwrap();
         assert!(exists);
+    }
+
+    #[test]
+    fn migration_backfills_folded_search_text_for_existing_rows() {
+        let scratch = ScratchProfile::new("migrate-v8");
+        let connection = Connection::open(scratch.0.database_path()).unwrap();
+        for (version, sql) in MIGRATIONS.iter().enumerate().take(8) {
+            connection.execute_batch(sql).unwrap();
+            connection
+                .pragma_update(None, "user_version", version as u32 + 1)
+                .unwrap();
+        }
+        connection
+            .execute(
+                "INSERT INTO visits (url, title, visited_at) VALUES (?1, ?2, 1)",
+                params!["https://noticias.example/", "Café em São Paulo"],
+            )
+            .unwrap();
+        connection
+            .execute(
+                "INSERT INTO bookmarks (url, title, added_at) VALUES (?1, ?2, 1)",
+                params!["https://acao.example/", "Ação Rápida"],
+            )
+            .unwrap();
+        drop(connection);
+
+        let database = Database::open(&scratch.0).unwrap();
+        let visits = database
+            .visits(&crate::HistoryQuery {
+                text: Some("sao paulo".to_owned()),
+                limit: 10,
+                ..crate::HistoryQuery::default()
+            })
+            .unwrap();
+        assert_eq!(visits.len(), 1);
+        assert_eq!(visits[0].url, "https://noticias.example/");
+        let bookmarks = database.bookmarks("acao rapida", 10).unwrap();
+        assert_eq!(bookmarks.len(), 1);
+        assert_eq!(bookmarks[0].url, "https://acao.example/");
     }
 }

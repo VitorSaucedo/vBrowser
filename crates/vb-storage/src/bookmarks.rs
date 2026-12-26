@@ -5,7 +5,7 @@
 
 use rusqlite::{OptionalExtension as _, Row, params, params_from_iter};
 
-use crate::text_search::Terms;
+use crate::text_search::{Terms, search_text};
 use crate::{Database, StorageError, Timestamp};
 
 /// Identifies one bookmark.
@@ -35,10 +35,11 @@ impl Database {
         title: &str,
         at: Timestamp,
     ) -> Result<BookmarkId, StorageError> {
+        let folded = search_text(url, Some(title));
         self.connection.execute(
-            "INSERT INTO bookmarks (url, title, added_at) VALUES (?1, ?2, ?3) \
+            "INSERT INTO bookmarks (url, title, added_at, search_text) VALUES (?1, ?2, ?3, ?4) \
              ON CONFLICT (url) DO NOTHING",
-            params![url, title, at.0],
+            params![url, title, at.0, folded],
         )?;
         let id = self.connection.query_row(
             "SELECT id FROM bookmarks WHERE url = ?1",
@@ -61,10 +62,22 @@ impl Database {
     /// Gives a bookmark another name. Renaming one that does not exist does
     /// nothing.
     pub fn rename_bookmark(&self, id: BookmarkId, title: &str) -> Result<(), StorageError> {
-        self.connection.execute(
-            "UPDATE bookmarks SET title = ?2 WHERE id = ?1",
-            params![id.0, title],
-        )?;
+        let transaction = self.connection.unchecked_transaction()?;
+        let url: Option<String> = transaction
+            .query_row(
+                "SELECT url FROM bookmarks WHERE id = ?1",
+                params![id.0],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if let Some(url) = url {
+            let folded = search_text(&url, Some(title));
+            transaction.execute(
+                "UPDATE bookmarks SET title = ?2, search_text = ?3 WHERE id = ?1",
+                params![id.0, title, folded],
+            )?;
+        }
+        transaction.commit()?;
         Ok(())
     }
 
@@ -76,15 +89,15 @@ impl Database {
     }
 
     /// Up to `limit` bookmarks whose address or name contain every word of
-    /// `text` (ASCII letters in any case), newest first. Blank text matches
-    /// every bookmark.
+    /// `text` (case and Latin accents ignored), newest first. Blank text
+    /// matches every bookmark.
     pub fn bookmarks(&self, text: &str, limit: u32) -> Result<Vec<Bookmark>, StorageError> {
         let terms = Terms::new(text);
         let limit_param = terms.patterns().len() + 1;
         let sql = format!(
             "SELECT id, url, title, added_at FROM bookmarks WHERE {} \
              ORDER BY added_at DESC, id DESC LIMIT ?{limit_param}",
-            terms.condition(&["url", "title"])
+            terms.condition(&["search_text"])
         );
         let parameters = terms
             .patterns()
@@ -187,6 +200,18 @@ mod tests {
         assert_eq!(titles(&database, "RUST docs"), ["Docs"]);
         assert_eq!(titles(&database, "rust servo"), Vec::<String>::new());
         assert_eq!(titles(&database, "org"), ["Servo", "Docs"]);
+    }
+
+    #[test]
+    fn search_ignores_accents_including_after_rename() {
+        let database = Database::in_memory().unwrap();
+        let id = database
+            .add_bookmark("https://cafe.example/", "Café de São Paulo", Timestamp(1))
+            .unwrap();
+        assert_eq!(titles(&database, "cafe sao"), ["Café de São Paulo"]);
+        database.rename_bookmark(id, "Notícias & Ação").unwrap();
+        assert_eq!(titles(&database, "noticias acao"), ["Notícias & Ação"]);
+        assert!(titles(&database, "sao").is_empty());
     }
 
     #[test]
