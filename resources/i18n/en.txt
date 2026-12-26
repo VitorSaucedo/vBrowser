@@ -178,3 +178,7 @@ settings_language = Language / Idioma
 language_english = English
 language_portuguese = Português (Brasil)
 settings_language_hint = Applies to Vbrowser, not to sites. Vbrowser pages already open change when reloaded.
+
+# Main menu (the brand button in the toolbar)
+menu = Menu
+full_screen = Full screen

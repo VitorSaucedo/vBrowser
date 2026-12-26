@@ -146,13 +146,18 @@ fn action_changes(action: &Action) -> bool {
         | Action::DuplicateTab(_)
         | Action::CloseOtherTabs(_)
         | Action::CloseTabsToRight(_)
-        | Action::ReopenClosedTab => true,
+        | Action::ReopenClosedTab
+        | Action::OpenBookmarks
+        | Action::OpenHistory
+        | Action::OpenSettings => true,
         Action::Go(_)
         | Action::AddressTyped(_)
         | Action::ToggleBookmark
         | Action::FindTyped(_)
         | Action::FindStep(_)
         | Action::CloseFind
+        | Action::OpenFind
+        | Action::ToggleFullScreen
         | Action::Back
         | Action::Forward
         | Action::Reload
@@ -245,6 +250,8 @@ mod tests {
             Action::FindTyped("servo".to_owned()),
             Action::FindStep(true),
             Action::CloseFind,
+            Action::OpenFind,
+            Action::ToggleFullScreen,
             Action::Go("https://servo.org".to_owned()),
             Action::ToggleBookmark,
             Action::ResetZoom,
@@ -286,6 +293,9 @@ mod tests {
             Action::CloseOtherTabs(tab_id),
             Action::CloseTabsToRight(tab_id),
             Action::ReopenClosedTab,
+            Action::OpenBookmarks,
+            Action::OpenHistory,
+            Action::OpenSettings,
         ] {
             assert!(action_changes(&action), "{action:?}");
         }
