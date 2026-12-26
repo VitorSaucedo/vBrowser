@@ -103,30 +103,34 @@ impl Report {
     }
 }
 
-/// Opens the profile `mode` asks for, in its platform location. If another
-/// instance already owns the persistent profile, forwards `args` to it.
-pub(crate) fn open(mode: ProfileMode, args: &[String]) -> OpenOutcome {
-    open_with(mode, args, || {
+/// Opens the profile `mode` asks for, in its platform or explicit location. If
+/// another instance already owns the persistent profile, forwards `targets` to
+/// it.
+pub(crate) fn open(mode: ProfileMode, targets: &[String]) -> OpenOutcome {
+    open_with(mode, targets, || {
         Profile::default_dir(Os::CURRENT, |name| std::env::var_os(name))
     })
 }
 
 fn open_with(
     mode: ProfileMode,
-    args: &[String],
+    targets: &[String],
     locate: impl FnOnce() -> Result<PathBuf, ProfileError>,
 ) -> OpenOutcome {
-    let profile = if mode == ProfileMode::Temporary {
-        ProfileOutcome::Temporary
-    } else {
-        match locate().and_then(Profile::open) {
+    let profile = match mode {
+        ProfileMode::Temporary => ProfileOutcome::Temporary,
+        ProfileMode::Custom(dir) => match Profile::open(dir) {
             Ok(profile) => ProfileOutcome::Opened(profile),
             Err(error) => ProfileOutcome::Failed(error),
-        }
+        },
+        ProfileMode::Default => match locate().and_then(Profile::open) {
+            Ok(profile) => ProfileOutcome::Opened(profile),
+            Err(error) => ProfileOutcome::Failed(error),
+        },
     };
     let (instance, instance_lock_error) = match &profile {
         ProfileOutcome::Opened(opened) => {
-            match instance::acquire(&opened.lock_path(), &opened.socket_path(), args) {
+            match instance::acquire(&opened.lock_path(), &opened.socket_path(), targets) {
                 AcquireOutcome::Primary(server) => (Some(server), None),
                 AcquireOutcome::Forwarded => return OpenOutcome::Forwarded,
                 AcquireOutcome::AlreadyRunning(error) => {
@@ -241,6 +245,22 @@ mod tests {
             startup.report.settings,
             SettingsOutcome::Loaded { .. }
         ));
+        assert_eq!(startup.filters_dir, Some(scratch.0.join("filters")));
+        assert!(startup.instance.is_some());
+    }
+
+    #[test]
+    fn custom_profile_opens_its_directory_without_reading_default_location() {
+        let scratch = Scratch::new("custom");
+        let startup = start(open_with(
+            ProfileMode::Custom(scratch.0.clone()),
+            &[],
+            || panic!("default directory must not be located"),
+        ));
+        assert_eq!(
+            startup.storage,
+            WebStorage::Persistent(scratch.0.join("web"))
+        );
         assert_eq!(startup.filters_dir, Some(scratch.0.join("filters")));
         assert!(startup.instance.is_some());
     }

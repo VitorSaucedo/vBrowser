@@ -29,6 +29,8 @@ mod tabs;
 mod ui;
 mod zoom;
 
+use std::io::Write as _;
+
 use anyhow::{Context as _, bail};
 use vb_engine::WebAddress;
 use winit::application::ApplicationHandler;
@@ -36,15 +38,27 @@ use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::window::WindowId;
 
+use crate::cli::CliAction;
 use crate::profile::{OpenOutcome, Startup};
 use crate::running::Running;
 
 fn main() -> anyhow::Result<()> {
     logging::set_default_filter();
     let args = cli::args();
+    let (profile_mode, targets) = match cli::parse(&args)? {
+        CliAction::Help => {
+            writeln!(std::io::stdout(), "{}", cli::help_text())?;
+            return Ok(());
+        }
+        CliAction::Version => {
+            writeln!(std::io::stdout(), "{}", cli::version_text())?;
+            return Ok(());
+        }
+        CliAction::Run { profile, targets } => (profile, targets),
+    };
     // Opened before the event loop and window: a second launch forwards its
     // arguments to the running instance and exits without starting Servo.
-    let startup = match profile::open(cli::profile_mode(&args), &args) {
+    let startup = match profile::open(profile_mode, &targets) {
         OpenOutcome::Start(startup) => *startup,
         OpenOutcome::Forwarded => return Ok(()),
         OpenOutcome::AlreadyRunning(error) => {
@@ -55,7 +69,7 @@ fn main() -> anyhow::Result<()> {
         .build()
         .context("could not create the event loop")?;
     let search = settings::search_engine(startup.settings.search);
-    let addresses = cli::startup_addresses(args, search);
+    let addresses = cli::startup_addresses(targets, search);
     let mut app = App::new(event_loop.create_proxy(), addresses, startup);
     event_loop
         .run_app(&mut app)
