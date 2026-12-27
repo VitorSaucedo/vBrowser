@@ -1,0 +1,33 @@
+name: Feature request
+description: Suggest an improvement aligned with Vbrowser's goals (lightness, privacy, simplicity)
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Vbrowser prioritizes **lightness (4 GB RAM PCs)**, **privacy by default**, and **simplicity**.
+        Extensions, cross-device sync, DRM, and mobile builds are intentionally out of scope.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the use case or pain point.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: How should it work while keeping the interface minimal and memory use low?
+    validations:
+      required: true
+  - type: dropdown
+    id: default_state
+    attributes:
+      label: Should this be enabled by default?
+      options:
+        - Off by default (opt-in in Settings)
+        - On by default (minimal or zero memory cost)
+        - Not sure
+    validations:
+      required: false

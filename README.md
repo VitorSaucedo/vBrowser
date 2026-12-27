@@ -14,12 +14,39 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/VitorSaucedo/vBrowser/actions/workflows/ci.yml"><img src="https://github.com/VitorSaucedo/vBrowser/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="https://github.com/VitorSaucedo/vBrowser/releases/latest"><img src="https://img.shields.io/github/v/release/VitorSaucedo/vBrowser?color=E2572B" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-6B6158" alt="License: MPL-2.0"></a>
+  <a href="https://servo.org"><img src="https://img.shields.io/badge/engine-Servo%200.9.0-24201C" alt="Engine: Servo 0.9.0"></a>
+  <a href="#platforms"><img src="https://img.shields.io/badge/platform-Linux%20x86__64-24201C" alt="Platform: Linux x86_64"></a>
+  <a href="https://github.com/VitorSaucedo/vBrowser/discussions"><img src="https://img.shields.io/github/discussions/VitorSaucedo/vBrowser?color=C64A20" alt="GitHub Discussions"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/VitorSaucedo/vBrowser/releases/latest"><b>Download latest release</b></a> ·
+  <a href="#what-it-already-does">Features</a> ·
+  <a href="#limitations">Limitations</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#roadmap">Roadmap</a> ·
+  <a href="https://github.com/VitorSaucedo/vBrowser/discussions">Discussions</a>
+</p>
+
+<p align="center">
   <img src="docs/images/page.png" alt="Vbrowser showing Servo's website, with two tabs in the bar and the shield reporting 2 blocked items">
 </p>
 
 > **Experimental project.** Vbrowser is a personal project at an early stage. It is already
 > good for reading, searching and browsing much of the web, but it does **not replace**
 > Firefox, Chrome or Edge yet. Read [Limitations](#limitations) before installing it.
+
+## At a glance
+
+| Pillar | What Vbrowser does |
+|---|---|
+| **Lightness** | Idle tab suspension (automatic & on demand), active tab cap, and built-in blocking that cut memory use by more than half on 8 ad-heavy news tabs (~2 GB vs. ~4.5 GB, reproducible with [`scripts/compare-memory.sh`](scripts/compare-memory.sh)). |
+| **Privacy** | EasyList + EasyPrivacy + EasyList Portuguese enabled out of the box, tracking parameter cleaner (`utm_*`, `fbclid`, `gclid`), private windows, zero telemetry, local-only suggestions. |
+| **Simplicity** | Single compact bar combining tabs and address, small set of toggleable built-in features with stated memory cost, no extensions, no account. |
+| **Independence** | Powered by **Servo 0.9.0** in Rust (`winit` + `egui` UI) — not Chromium, not Gecko. |
 
 ## What it is
 
@@ -198,8 +225,9 @@ version at a time, testing everything. This means that:
 
 ## Installing
 
-The files are on the [releases](https://github.com/VitorSaucedo/vBrowser/releases) page.
-Choose one of them:
+Download the latest Linux packages from the
+[latest release](https://github.com/VitorSaucedo/vBrowser/releases/latest)
+(all releases include a `SHA256SUMS` file):
 
 **Any Linux distribution (AppImage).** Download `Vbrowser-0.2.1-x86_64.AppImage`, make it
 executable and open it:
@@ -221,6 +249,30 @@ sudo pacman -U vbrowser-0.2.1-1-x86_64.pkg.tar.zst
 Vbrowser appears in the applications menu. You can also build the package from source, with
 the `PKGBUILD` in `packaging/arch/`.
 
+## Architecture
+
+Vbrowser is organized as a small Cargo workspace with strict one-way dependencies. Only
+`vb-engine` imports `servo`, keeping the rest of the browser insulated from engine API
+changes and testable in seconds:
+
+```text
+vb-app (winit + egui desktop shell)
+ ├─ vb-engine    the ONLY crate that depends on `servo`
+ ├─ vb-shield    ad/tracker blocking (adblock-rust), filter list updates
+ ├─ vb-tabs      tab model, idle suspension policy, active tab cap
+ ├─ vb-features  toggleable built-in features with stated memory cost
+ └─ shared base: vb-storage (SQLite history, bookmarks, settings) · vb-theme (design tokens)
+```
+
+- **Architecture Decision Records:** 30 short ADRs explaining the trade-offs behind each
+  subsystem live in [`docs/adr/`](docs/adr/).
+- **Fast tests without compiling Servo:**
+  ```bash
+  cargo test -p vb-theme -p vb-tabs -p vb-storage -p vb-shield -p vb-features
+  ```
+- **Reproducible memory benchmarks:** [`scripts/compare-memory.sh`](scripts/compare-memory.sh)
+  measures settled RSS/PSS across two git refs in alternating runs.
+
 ### Building from source
 
 For those who want to work on the code:
@@ -238,6 +290,26 @@ along with it. The next ones are quick. The AppImage is built with
 `packaging/appimage/build.sh`, which uses podman.
 
 The interface texts are in `resources/i18n/`, one file per language.
+
+## Roadmap
+
+Vbrowser evolves carefully, keeping memory usage low and reviewing what each new Servo
+release unlocks:
+
+- **Engine upgrades:** track newer Servo versions on dedicated branches, verifying every
+  feature and memory benchmark before upgrading.
+- **File downloads:** enable browser downloads once exposed cleanly by the pinned Servo
+  version (see [ADR 0025](docs/adr/0025-downloads.md)).
+- **Windows support:** test, package and publish Windows builds alongside Linux.
+- **Memory & polish:** keep shrinking idle and multi-tab memory usage, and expand opt-in
+  built-in features in `vb-features`.
+
+## Contributing & community
+
+- Have a question, idea, or website test result? Join
+  [GitHub Discussions](https://github.com/VitorSaucedo/vBrowser/discussions).
+- Found a bug or want to send a patch or translation? Read [CONTRIBUTING.md](CONTRIBUTING.md).
+- Found a security issue? Please report it privately — see [SECURITY.md](SECURITY.md).
 
 ## License
 

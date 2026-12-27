@@ -1,0 +1,43 @@
+name: Site compatibility
+description: Report a website that breaks or behaves unexpectedly in Vbrowser
+labels: ["site-compat"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check the [Limitations](https://github.com/VitorSaucedo/vBrowser#limitations) section before reporting:
+        video/audio playback, DRM, WebGL and file downloads are currently not supported.
+
+        **Tip:** Try clicking the shield icon in the address bar to turn off ad/tracker blocking for that site.
+        That tells us whether the issue is in Vbrowser's blocker or in the Servo engine.
+  - type: input
+    id: url
+    attributes:
+      label: Website URL
+      placeholder: "https://example.org"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Vbrowser version
+      placeholder: "0.2.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: shield_test
+    attributes:
+      label: Does disabling the shield for this site fix the issue?
+      options:
+        - Yes — it works with the shield off (filter / blocking issue)
+        - No — it still breaks with the shield off (likely Servo engine issue)
+        - Not tested yet
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What goes wrong?
+      description: Describe what looks broken or fails to work compared to another browser.
+    validations:
+      required: true
