@@ -7,6 +7,19 @@ Every relevant change to Vbrowser is recorded here. The format follows
 [Semantic Versioning](https://semver.org/). While the project is experimental, versions stay
 at `0.x.y`.
 
+## [0.2.1] - 2026-12-26
+
+### Security
+
+- Updated `serde_json` (`1.0.154` → `1.0.157`) in `Cargo.lock` to address `RUSTSEC-2026-0649`,
+  `RUSTSEC-2026-0650` and `RUSTSEC-2026-0659`.
+
+### Fixed
+
+- Fixed `cargo-deny` CI policy in `deny.toml` (`allow-wildcard-paths = true` for internal
+  workspace path crates, removed unused `libfuzzer-sys` exception, and documented the two
+  transitive `servo 0.9.0` advisories that cannot be upgraded until a Servo update).
+
 ## [0.2.0] - 2026-12-26
 
 ### Added
@@ -120,6 +133,7 @@ First public version, built on Servo 0.9.0.
 Video and audio do not play, downloads do not work and complex sites may fail. The full list
 is in the README's [Limitations](README.md#limitations) section.
 
+[0.2.1]: https://github.com/VitorSaucedo/vBrowser/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/VitorSaucedo/vBrowser/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/VitorSaucedo/vBrowser/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/VitorSaucedo/vBrowser/compare/v0.1.0...v0.1.1

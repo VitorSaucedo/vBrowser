@@ -10,7 +10,15 @@ targets = [
 db-urls = ["https://github.com/RustSec/advisory-db"]
 unmaintained = "workspace"
 yanked = "warn"
-ignore = []
+ignore = [
+    # Transitive from `servo 0.9.0` (`rusqlite 0.38.0` -> `libsqlite3-sys ^0.36.0`).
+    # Fix requires `rusqlite 0.41` / `libsqlite3-sys 0.39`; revisit on Servo upgrade (GIT-07).
+    # Vbrowser only opens its own SQLite database inside the user's mode-0700 profile dir.
+    "RUSTSEC-2026-0459",
+    # Transitive from `servo-net 0.9.0` (`cookie 0.16.2`); affects only server processes
+    # that call `fork()` and encrypt cookies via `PrivateJar` on the forked thread.
+    "RUSTSEC-2026-0594",
+]
 
 [licenses]
 confidence-threshold = 0.8
@@ -30,14 +38,14 @@ allow = [
 exceptions = [
     # Fallback fonts bundled by egui (`epaint_default_fonts`).
     { crate = "epaint_default_fonts", allow = ["OFL-1.1", "Ubuntu-font-1.0"] },
-    # LLVM/NCSA license carried by `libfuzzer-sys` when present in the graph.
-    { crate = "libfuzzer-sys", allow = ["NCSA"] },
 ]
 
 [bans]
 # Servo pins a large transitive graph with duplicate versions we do not control.
 multiple-versions = "allow"
 wildcards = "deny"
+# Allow versionless `path = "crates/..."` dependencies between workspace members.
+allow-wildcard-paths = true
 
 [sources]
 unknown-registry = "deny"
