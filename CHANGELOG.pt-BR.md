@@ -136,8 +136,8 @@ Primeira versão pública, construída sobre o Servo 0.9.0.
 Vídeo e áudio não tocam, downloads não funcionam e sites complexos podem falhar. A lista
 completa está na seção [Limitações](README.pt-BR.md#limitações) do README.
 
-[0.2.1]: https://github.com/VitorSaucedo/vBrowser/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/VitorSaucedo/vBrowser/compare/v0.1.2...v0.2.0
+[0.2.1]: https://github.com/VitorSaucedo/vBrowser/compare/d5bb121...v0.2.1
+[0.2.0]: https://github.com/VitorSaucedo/vBrowser/compare/v0.1.2...d5bb121
 [0.1.2]: https://github.com/VitorSaucedo/vBrowser/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/VitorSaucedo/vBrowser/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/VitorSaucedo/vBrowser/releases/tag/v0.1.0
