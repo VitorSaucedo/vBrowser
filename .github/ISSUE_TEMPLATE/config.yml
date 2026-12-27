@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: GitHub Discussions
+    url: https://github.com/VitorSaucedo/vBrowser/discussions
+    about: Ask questions, share ideas, or discuss websites tested in Vbrowser / Servo.
+  - name: Security Advisories
+    url: https://github.com/VitorSaucedo/vBrowser/security/advisories/new
+    about: Report a security vulnerability privately instead of opening a public issue.
